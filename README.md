@@ -123,3 +123,11 @@ UI com teto: modal escrito à mão, `<select>` nativo, duração fora do token, 
 nome acessível). Tudo isso roda no CI a cada push, mais um job que clona do zero, sobe
 o app sem nenhuma variável de ambiente e passa o smoke por cima — é o que mantém este
 README honesto.
+
+## Licença
+
+O **código** é [Apache-2.0](LICENSE) — © 2026 Visant e BOXY (ver [`NOTICE`](NOTICE)).
+
+O **acervo de PSDs não está incluído** nessa licença. Cada pasta tem a sua, registrada
+em `data/psd-license.json` (`npm run psd:triage`); só o que está carimbado `boxy` pode
+ser distribuído, e `desconhecido` não sai daqui.
