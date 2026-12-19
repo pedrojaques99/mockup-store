@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   ExternalLink,
   FolderPlus,
@@ -883,8 +885,8 @@ export default function IngestDialog({
                     >
                       {rotulo}
                       {ordem.campo === campo && (
-                        <span aria-hidden className="ml-1">
-                          {ordem.asc ? "↑" : "↓"}
+                        <span aria-hidden className="ml-1 inline-flex align-middle">
+                          {ordem.asc ? <ArrowUp className="w-2.5 h-2.5" /> : <ArrowDown className="w-2.5 h-2.5" />}
                         </span>
                       )}
                     </button>

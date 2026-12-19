@@ -45,7 +45,7 @@ import {
   HardDrive,
   Terminal,
   Upload,
-  Camera,
+  Camera, Rotate3d,
   Bookmark,
   BookmarkCheck,
   ScanSearch,
@@ -59,8 +59,6 @@ import {
 } from "@/lib/art-frame";
 import { decideFraming, sampleArtStats, type FramingDecision } from "@/lib/art-classify";
 import { dedupeRefs } from "@/lib/dedup";
-import Lottie from "lottie-react";
-import boxLoaderData from "../../public/lottie/box-loader.json";
 import IngestDialog from "@/components/ingest/IngestDialog";
 import { DropOverlay } from "@/components/ui/DropOverlay";
 import { MasonryGallery } from "@/components/ui/masonry-gallery";
@@ -186,7 +184,7 @@ function MockupCardImpl({
             src={mockup.referenceImageUrl}
             alt={mockup.name}
             fill
-            className="object-cover transition-transform [transition-duration:var(--dur-slow)] group-hover:scale-[1.04]"
+            className="object-cover"
             sizes={`${thumbSize * 1.5}px`}
             loading="lazy"
             onLoad={(e) => {
@@ -223,13 +221,13 @@ function MockupCardImpl({
             veio comparar. E o emerald/blue nem é do tema (o design system tem
             acc/acc2/ink). Marca neutra: a informação fica, o ruído sai. */}
         {(mockup.psdPath || mockup.type === "photo") && !isRendering && (
-          <span className="absolute top-2 right-2 bg-black/60 backdrop-blur-sm text-[9px] font-bold px-1.5 py-0.5 rounded text-white/70">
+          <span className="absolute top-2 right-2 bg-black/80 text-[9px] font-bold px-1.5 py-0.5 rounded text-white/70">
             {mockup.type === "photo" ? "Photo" : "PSD"}
           </span>
         )}
 
         {isRendering && (
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
             <Loader2 className="w-8 h-8 text-white animate-spin" />
           </div>
         )}
@@ -240,7 +238,7 @@ function MockupCardImpl({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className={`absolute inset-0 bg-black/40 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center backdrop-blur-[2px] ${REVEAL_OVERLAY}`}
+            className={`absolute inset-0 bg-black/60 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center ${REVEAL_OVERLAY}`}
           >
             <span className="bg-white text-black text-[11px] font-semibold px-4 py-2 rounded-xl hover:bg-neutral-200 transition-ui press shadow-2xl">
               Abrir
@@ -253,7 +251,7 @@ function MockupCardImpl({
             type="button"
             onClick={(e) => { e.stopPropagation(); onApply(mockup); }}
             title="Aplicar arte neste mockup"
-            className={`absolute inset-0 bg-black/40 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center backdrop-blur-[2px] ${REVEAL_OVERLAY}`}
+            className={`absolute inset-0 bg-black/60 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center ${REVEAL_OVERLAY}`}
           >
             <span className="bg-white text-black text-[11px] font-semibold px-4 py-2 rounded-xl hover:bg-neutral-200 transition-ui press shadow-2xl">
               Aplicar
@@ -283,7 +281,10 @@ function MockupCardImpl({
                   }}
                   title="Abrir no Photoshop"
                   aria-label="Abrir no Photoshop"
-                  className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/70 backdrop-blur-sm flex items-center justify-center hover:bg-[#001E36] transition-ui press shadow-xl`}
+                  // EXCEÇÃO ao token de cor (proibição de hex cru): esta é a cor de MARCA
+                  // do Photoshop, não um estilo do nosso design system — trocar por um
+                  // token nosso descaracterizaria o wordmark "Ps".
+                  className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/85 flex items-center justify-center hover:bg-[#001E36] transition-ui press shadow-xl`}
                 >
                   <span className="text-[10px] font-semibold leading-none tracking-tighter text-[#31A8FF]">Ps</span>
                 </button>
@@ -295,7 +296,7 @@ function MockupCardImpl({
                   }}
                   title="Mostrar na pasta"
                   aria-label="Mostrar na pasta"
-                  className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/70 backdrop-blur-sm text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
+                  className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/85 text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
                 >
                   <Folder className="w-3.5 h-3.5" />
                 </button>
@@ -311,13 +312,13 @@ function MockupCardImpl({
                 onClick={(e) => { e.stopPropagation(); onToggleCollection(mockup); }}
                 title={inCollection ? `Tirar de ${collectionLabel}  (B)` : `Guardar em ${collectionLabel}  (B)`}
                 aria-pressed={!!inCollection}
-                className={`w-7 h-7 rounded-lg backdrop-blur-sm flex items-center justify-center transition-ui press ${
+                className={`w-7 h-7 rounded-lg flex items-center justify-center transition-ui press ${
                   inCollection
                     // Ligado, ele é ESTADO, não ação: um bloco branco chapado em cada
                     // card curado gritava mais que a própria thumbnail. Marca discreta
                     // (fundo escuro, ícone na cor da ação) que fica nítida no hover.
-                    ? "opacity-100 bg-black/55 text-acc2 hover:bg-black/75"
-                    : `${REVEAL_CONTROL} bg-black/70 text-white/90 hover:bg-white hover:text-black shadow-xl`
+                    ? "opacity-100 bg-black/70 text-acc2 hover:bg-black/85"
+                    : `${REVEAL_CONTROL} bg-black/85 text-white/90 hover:bg-white hover:text-black shadow-xl`
                 }`}
               >
                 {inCollection ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
@@ -332,7 +333,7 @@ function MockupCardImpl({
                 onClick={(e) => { e.stopPropagation(); onSimilar(mockup); }}
                 title="Ver mockups parecidos com este  (S)"
                 aria-label="Ver mockups parecidos com este"
-                className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/70 backdrop-blur-sm text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
+                className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/85 text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
               >
                 <ScanSearch className="w-3.5 h-3.5" />
               </button>
@@ -341,7 +342,7 @@ function MockupCardImpl({
               type="button"
               onClick={(e) => { e.stopPropagation(); onHide(mockup); }}
               title="Esconder este mockup"
-              className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/70 backdrop-blur-sm text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
+              className={`${REVEAL_CONTROL} w-7 h-7 rounded-lg bg-black/85 text-white/90 flex items-center justify-center hover:bg-white hover:text-black transition-ui press shadow-xl`}
             >
               <EyeOff className="w-3.5 h-3.5" />
             </button>
@@ -365,10 +366,13 @@ function MockupCardImpl({
 
 // Memoizado: sem isso, cada tecla digitada na busca (debounce de 300ms) e cada
 // mudança de estado não relacionada (thumbSize, seleção…) re-renderizava os
-// 60+ cards do grid — cada um com <Image>+backdrop-blur — o maior custo de INP
-// da home. Só funciona porque onSelect/onApply/onHide agora são funções
-// ESTÁVEIS do pai (useCallback) que recebem o mockup como argumento, em vez de
-// closures novas por item a cada render.
+// 60+ cards do grid — o maior custo de INP da home. O `backdrop-blur` que
+// cada card carregava nos overlays saiu (virou fundo sólido semi-opaco): era
+// o segundo maior custo, e ficava barato só de trocar cor, sem perder
+// legibilidade sobre a thumbnail. Memo continua funcionando porque
+// onSelect/onApply/onHide são funções ESTÁVEIS do pai (useCallback) que
+// recebem o mockup como argumento, em vez de closures novas por item a cada
+// render.
 const MockupCard = memo(MockupCardImpl);
 
 interface Reference {
@@ -439,7 +443,7 @@ function SuggestionCard({
             src={ref.referenceImageUrl} 
             alt={ref.name} 
             fill 
-            className="object-cover transition-transform [transition-duration:var(--dur-slow)] group-hover:scale-[1.04]"
+            className="object-cover"
             sizes="192px"
             loading="lazy"
           />
@@ -450,11 +454,11 @@ function SuggestionCard({
         )}
         
         {ref.psdPath && !isRendering && (
-          <span className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm text-[8px] font-semibold px-1.5 py-0.5 rounded text-neutral-300">PSD</span>
+          <span className="absolute top-2 right-2 bg-black/85 text-[8px] font-semibold px-1.5 py-0.5 rounded text-neutral-300">PSD</span>
         )}
 
         {isRendering && (
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
             <Loader2 className="w-6 h-6 text-white animate-spin" />
           </div>
         )}
@@ -464,7 +468,7 @@ function SuggestionCard({
             type="button"
             onClick={(e) => { e.stopPropagation(); onApply(); }}
             title="Aplicar arte neste mockup"
-            className={`absolute inset-0 bg-black/40 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center backdrop-blur-[2px] ${REVEAL_OVERLAY}`}
+            className={`absolute inset-0 bg-black/60 transition-colors [transition-duration:var(--dur-slow)] flex items-center justify-center ${REVEAL_OVERLAY}`}
           >
             <span className="bg-white text-black text-[10px] font-semibold px-3 py-1.5 rounded-xl hover:bg-neutral-200 transition-ui press shadow-2xl">
               Aplicar
@@ -543,6 +547,16 @@ function dimLabel(dim: string): string {
   if (mapped) return mapped;
   const limpo = dim.replace(/_/g, " ");
   return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+}
+
+// A descrição de cena vem de geração externa (Visant AI, sem controle de
+// idioma neste app) e às vezes chega em inglês cru — produto é 100% PT-BR.
+// Sem chamar IA de novo só pra detectar idioma, um heurístico barato: PT
+// carrega acento/cedilha que o inglês não tem. Mostrar em inglês no meio da
+// decisão de compra é pior que não mostrar nada.
+function pareceIngles(texto: string): boolean {
+  if (/[àáâãçéêíóôõú]/i.test(texto)) return false;
+  return /\b(the|a|an|with|of|shot|on|and|for)\b/i.test(texto);
 }
 
 interface Asset {
@@ -714,6 +728,11 @@ export default function Home() {
   const [sessionSelected, setSessionSelected] = useState<Set<string>>(new Set());
 
   const [selected, setSelected] = useState<Reference | null>(null);
+  // Desacoplado de `selected`: "Aplicar" no card precisa selecionar (é o que
+  // alimenta o pipeline de render — psdInfo, activeSlot, colorOverrides) sem
+  // abrir o painel direito. Só a seleção EXPLÍCITA (clicar no card fora do
+  // botão "Aplicar", ou "Abrir") acende o painel.
+  const [panelOpen, setPanelOpen] = useState(false);
   // Arte por slot — um slot por face do mockup (faces = SOs editáveis distintos)
   const [artSlots, setArtSlots] = useState<Record<number, ArtSlot>>({});
   // Cor sólida escolhida por camada do PSD: { [path]: "#rrggbb" }. Só entra o
@@ -893,6 +912,12 @@ export default function Home() {
   const brandColorRef = useRef<string | null>(null);
   /** Última decisão automática — mostrada ao usuário, nunca silenciosa. */
   const [framingHint, setFramingHint] = useState<(FramingDecision & { slot: number }) | null>(null);
+  // A dica precisa ser LIDA na hora que a decisão é tomada — daí o texto cheio,
+  // logo de cara. Mas se ninguém discordou em alguns segundos, ela é decisão
+  // aceita, não mais pergunta: continuar do mesmo tamanho pra sempre é peso
+  // permanente por uma explicação que só importava uma vez. Passa a quieta
+  // (some no clique fora — hover ainda acorda ela), sem tirar o desfazer.
+  const [framingHintDim, setFramingHintDim] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
   /** Container que ROLA de verdade (o `<main>`) — é ele o root do sentinel. */
   const gridScrollRef = useRef<HTMLElement>(null);
@@ -1649,7 +1674,7 @@ export default function Home() {
   // useCallback (não função solta): precisa de identidade ESTÁVEL — é passada
   // direto como prop `onSelect` pro MockupCard memoizado (React.memo só evita
   // re-render se a prop-função não mudar a cada render do pai).
-  const selectRef = useCallback((ref: Reference) => {
+  const selectRef = useCallback((ref: Reference, abrirPainel = true) => {
     // Sinal de relevância: o resultado aberto A PARTIR de uma busca reordena o ranking
     // da próxima vez (`search-telemetry`, mesmo princípio do `engine-feedback` que já
     // aprende com cada publish). Lido de um ref pra não quebrar a identidade estável
@@ -1669,6 +1694,10 @@ export default function Home() {
       keepalive: true,
     }).catch(() => {});
     setSelected(ref);
+    // Sempre atribuído (nunca só `if (abrirPainel) setPanelOpen(true)`): senão o
+    // painel aberto por uma seleção explícita anterior ficava aceso por trás de
+    // um "Aplicar" seguinte, que pediu para NÃO abrir.
+    setPanelOpen(abrirPainel);
     setRenderResult(null);
     setRenderTime(null);
     setPsdInfo(null);
@@ -1708,7 +1737,9 @@ export default function Home() {
   // memoizado sem criar uma closure nova por card a cada render do grid.
   const handleCardApply = useCallback(
     (ref: Reference) => {
-      selectRef(ref);
+      // `false`: Aplicar renderiza e atualiza a prévia NO CARD (`renderedUrl`);
+      // não é o gesto de "abrir o editor", então o painel direito não acende.
+      selectRef(ref, false);
       pendingRenderRef.current = ref;
     },
     [selectRef]
@@ -2185,7 +2216,10 @@ export default function Home() {
     setRenderingRefId(selected.id);
     setRenderResult(null);
     setRenderElapsed(0);
-    setRenderLogs([]);
+    // A estimativa de tempo era texto permanente no rodapé, competindo com o
+    // status de verdade (progresso, erro). Ela é background, não resultado —
+    // mora no log, não na linha que o olho lê toda vez.
+    setRenderLogs([{ step: "info", detail: "o PNG final leva de 20 a 60 segundos" }]);
     setCurrentStep(null);
     renderTimerRef.current = setInterval(
       () => setRenderElapsed((s) => s + 1),
@@ -2552,6 +2586,15 @@ export default function Home() {
     }
   }, [framingHint, activeSlot, artSlots]);
 
+  // Some sozinha depois de dar tempo de ler — mas só apaga, nunca remove: o
+  // desfazer continua ali, só não grita mais.
+  useEffect(() => {
+    setFramingHintDim(false);
+    if (!framingHint) return;
+    const t = setTimeout(() => setFramingHintDim(true), 6000);
+    return () => clearTimeout(t);
+  }, [framingHint]);
+
   const renderDisabled =
     filledCount === 0 ||
     rendering ||
@@ -2576,20 +2619,32 @@ export default function Home() {
    * com o mesmo nome. Sobrou uma conta só, em `art-frame.ts` (`upscaleFactor` sobre
    * `effectiveSource`), consumida por quem desenha a linha. */
 
-  /* Auto-preview: dispara handleRender(true) logo depois que o crop/zoom para.
+  /* Auto-preview: dispara handleRender(true) logo depois que o crop/zoom (ou a
+   * cor) para de mudar — INCLUSIVE com o recorte aberto. Fechar o painel só pra
+   * ver o resultado e reabrir pra ajustar de novo era o próprio atrito que o
+   * modo "sob demanda" do recorte deveria ter matado.
    *
-   * NÃO enquanto o recorte está aberto. Agora que o recorte ocupa a superfície de
-   * resultado, cada arrastada disparava uma prévia cujo overlay de carregando cobria
-   * a própria imagem que estava sendo recortada — a tela piscando por cima do gesto.
-   * O recorte é um ajuste modal: a prévia é o que acontece quando ele termina, e o
-   * efeito de fechamento abaixo cuida disso. */
+   * Não borra o gesto: o recorte mora numa superfície própria dentro de "Sua
+   * arte" (`variant="source"`), separada da superfície grande do topo onde a
+   * prévia atualiza. O "piscando por cima do gesto" que justificava esperar o
+   * recorte fechar era de quando as duas disputavam o mesmo espaço — isso já
+   * não existe mais.
+   *
+   * `colorOverrides` entrou pelo mesmo motivo: o `ColorPicker` já debounça 120ms
+   * antes de repassar a cor pro pai (ver ColorPicker.tsx), e este efeito soma
+   * outros 250ms — a prévia só dispara ~370ms depois do arraste do seletor de
+   * cor parar, o bastante pra não perseguir cada pixel do gesto nem piscar a
+   * cada cliquezinho. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (renderDisabled || !artPreview || cropOpen) return;
+    if (renderDisabled || !artPreview) return;
     if (autoPreviewTimer.current) clearTimeout(autoPreviewTimer.current);
     autoPreviewTimer.current = setTimeout(() => { handleRender(true); }, 250);
     return () => { if (autoPreviewTimer.current) clearTimeout(autoPreviewTimer.current); };
-  }, [frame.cropPixels, frame.mode, cropOpen]);
+    // `artPreview` entra aqui de propósito: soltar/colar uma arte nova é o
+    // mesmo gesto que ajustar o recorte — os dois só terminam de decidir o
+    // enquadramento depois, e os dois merecem a prévia sozinha, sem clique.
+  }, [frame.cropPixels, frame.mode, cropOpen, artPreview, colorOverrides]);
 
   /**
    * O recorte é um modo, e todo modo precisa de saída garantida.
@@ -2646,6 +2701,15 @@ export default function Home() {
           >
             <Camera className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden lg:inline">Scene Maker</span>
+          </Link>
+
+          <Link
+            href="/cenas-3d"
+            title="Cenas 3D prontas para receber arte"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors border border-neutral-800 hover:border-neutral-600 shrink-0"
+          >
+            <Rotate3d className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Cenas 3D</span>
           </Link>
 
           <ComoUsar />
@@ -2797,6 +2861,11 @@ export default function Home() {
           {selected && (
             <button
               onClick={() => {
+                // "Aplicar" no card seleciona sem abrir (ver `selectRef`): aqui o
+                // painel pode nem estar montado ainda, então o primeiro clique
+                // sempre monta+abre antes de existir um `rightPanelRef` pra
+                // colapsar/expandir.
+                if (!panelOpen) { setPanelOpen(true); return; }
                 const panel = rightPanelRef.current;
                 if (panel) panel.isCollapsed() ? panel.expand() : panel.collapse();
               }}
@@ -3176,7 +3245,7 @@ export default function Home() {
               // Enquanto carrega ainda não há o que espaçar: o painel reservava a
               // altura da fila de cards (mb-4 + pb-6 + mb-8) e o usuário olhava para
               // um buraco entre o título e o grid. Espaço se abre com o conteúdo.
-              <div className={`${suggestionsPending ? "mb-4" : "mb-8"} animate-in fade-in slide-in-from-left-4 duration-300`}>
+              <div className={`${suggestionsPending ? "mb-4" : "mb-8"} animate-in fade-in slide-in-from-left-4 duration-[var(--dur-slow)]`}>
                 <div className={`flex items-center justify-between ${suggestionsPending ? "" : "mb-4"}`}>
                   {/* O peso vai no NOME DA MARCA, que é o dado que o usuário
                       precisa confirmar. Antes ia no adjetivo: "MATCHES
@@ -3228,7 +3297,7 @@ export default function Home() {
                         isRendering={renderingRefId === s.ref.id}
                         onSelect={() => selectRef(s.ref)}
                         onApply={async () => {
-                          selectRef(s.ref);
+                          selectRef(s.ref, false);
                           const ok = anyArt || (await loadBrandLogoAsArt());
                           if (ok) pendingRenderRef.current = s.ref;
                         }}
@@ -3342,7 +3411,7 @@ export default function Home() {
 
                 {view === "collection" && collectionIds.size > 0 && (
                   <span className="text-[10px] text-neutral-500">
-                    arraste ou use alt+seta para reordenar, a ordem é sua
+                    alt+seta também reordena, a ordem é sua
                   </span>
                 )}
               </div>
@@ -3763,7 +3832,7 @@ export default function Home() {
           </main>
 
           {lastHidden && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-neutral-900/95 backdrop-blur-xl border border-neutral-700 rounded-2xl pl-5 pr-3 py-3 shadow-2xl animate-in slide-in-from-bottom-4 fade-in duration-300">
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-neutral-900/95 backdrop-blur-xl border border-neutral-700 rounded-2xl pl-5 pr-3 py-3 shadow-2xl animate-in slide-in-from-bottom-4 fade-in duration-[var(--dur-slow)]">
               <span className="flex items-center gap-2.5 text-[11px] font-bold text-neutral-300">
                 <EyeOff className="w-4 h-4 text-neutral-500" />
                 <span className="max-w-[220px] truncate">Mockup oculto: <span className="text-white">{lastHidden.name}</span></span>
@@ -3780,10 +3849,10 @@ export default function Home() {
           )}
         </Panel>
 
-        {selected && <ResizeHandle />}
+        {selected && panelOpen && <ResizeHandle />}
 
         {/* Right Sidebar: Controls & Render */}
-        {selected && (
+        {selected && panelOpen && (
           <Panel
             panelRef={rightPanelRef}
             defaultSize="28%"
@@ -3791,15 +3860,15 @@ export default function Home() {
             maxSize="40%"
             collapsible={true}
             collapsedSize="0%"
-            className="flex flex-col bg-neutral-950 border-l border-neutral-900 shadow-2xl z-10 animate-in slide-in-from-right-4 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
+            className="flex flex-col bg-neutral-950 border-l border-neutral-900 shadow-2xl z-10 animate-in slide-in-from-right-4 duration-[var(--dur-slow)] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
           >
-            <div className="p-4 border-b border-neutral-900 flex justify-between items-center shrink-0">
-              <div className="min-w-0">
-                <h2 className="font-bold text-sm truncate pr-2">{selected.name}</h2>
-                <p className="text-[10px] font-bold text-neutral-500">{selected.studio}</p>
+            <div className="px-3 py-1.5 border-b border-neutral-900 flex justify-between items-center gap-2 shrink-0">
+              <div className="min-w-0 flex items-baseline gap-1.5">
+                <h2 className="font-bold text-[11px] truncate">{selected.name}</h2>
+                <p className="text-[9px] font-bold text-neutral-600 truncate shrink-0">{selected.studio}</p>
               </div>
-              <button onClick={() => setSelected(null)} className="p-1.5 rounded-lg hover:bg-neutral-900 text-neutral-500 hover:text-white transition-ui press">
-                <X className="w-4 h-4" />
+              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-neutral-900 text-neutral-500 hover:text-white transition-ui press shrink-0">
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
@@ -3817,9 +3886,12 @@ export default function Home() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) handleArtSelect(f); e.target.value = ""; }}
             />
 
-            <div className="flex-1 overflow-y-auto no-scrollbar">
+            {/* Superfície do render: FIXA no topo do painel, nunca rola. É a única
+                razão do painel existir — os controles abaixo é que cedem espaço,
+                nunca ela. */}
+            <div className="shrink-0">
               <div
-                className="relative aspect-[4/3] bg-neutral-900 group/preview overflow-hidden ring-1 ring-white/5 mx-4 mt-4 rounded-2xl"
+                className="relative aspect-[4/3] bg-neutral-900 group/preview overflow-hidden ring-1 ring-white/5 mx-4 mt-3 rounded-2xl"
                 onClick={!renderResult && !cropping ? () => fileInputRef.current?.click() : undefined}
                 style={!renderResult && !cropping ? { cursor: "pointer" } : undefined}
               >
@@ -3872,24 +3944,26 @@ export default function Home() {
                     overlay escurecendo o que a pessoa está arrastando é a tela brigando
                     com o gesto. */}
                 {rendering && !cropping && (
-                  <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center px-6">
-                    {/* Três sinais de movimento para UMA espera: o Lottie, o texto
-                        pulsando e a barra varrendo, simultâneos, numa caixa de 220px.
-                        Ficou o Lottie (identidade) e a barra (indeterminação honesta);
-                        o `animate-pulse` do texto saiu, porque o passo já muda de
-                        palavra sozinho — piscar um texto que muda é ruído em cima de
-                        sinal. E "compositing…" era a única palavra em inglês da tela. */}
-                    <div className="flex flex-col items-center gap-2 w-full max-w-[220px]" aria-live="polite">
-                      <Lottie animationData={boxLoaderData} loop className={previewRendering ? "w-10 h-10" : "w-16 h-16"} />
-                      <div className="flex items-center gap-2 text-[10px] font-bold text-white/70">
-                        <span>{currentStep || (previewRendering ? "Compondo…" : "Processando…")}</span>
-                        {!previewRendering && <span className="text-white/40 tabular-nums">{renderElapsed}s</span>}
-                      </div>
-                      {!previewRendering && (
-                        <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                          <div className="h-full bg-white animate-progress-indefinite rounded-full" style={{ width: "40%" }} />
-                        </div>
-                      )}
+                  <div className="absolute inset-0 flex items-center justify-center px-6">
+                    {/* Sinal "trabalhando AQUI", não "espere numa caixa": a própria
+                        imagem que já está na superfície pulsa de blur (SSoT com o
+                        `SurfacePulse` do /photo-mockup, `art-blur-pulse` no
+                        globals.css) — sem ícone, sem caixinha voando por cima do
+                        que a pessoa veio ver, que é o render. */}
+                    {(renderResult || selected.referenceImageUrl) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={renderResult || selected.referenceImageUrl || ""}
+                        alt=""
+                        aria-hidden
+                        draggable={false}
+                        className="absolute inset-0 w-full h-full object-contain animate-[art-blur-pulse_1.4s_ease-in-out_infinite]"
+                        style={{ filter: "blur(10px) brightness(0.85)", willChange: "opacity" }}
+                      />
+                    )}
+                    <div className="relative flex items-center gap-2 text-[10px] font-bold text-white/80" aria-live="polite">
+                      <span>{currentStep || (previewRendering ? "Compondo…" : "Processando…")}</span>
+                      {!previewRendering && <span className="text-white/50 tabular-nums">{renderElapsed}s</span>}
                     </div>
                   </div>
                 )}
@@ -3939,7 +4013,9 @@ export default function Home() {
                   <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur text-[10px] font-bold text-neutral-400 px-2 py-1 rounded-lg tabular-nums">{dec(renderTime / 1000)}s</div>
                 )}
               </div>
+            </div>
 
+            <div className="flex-1 overflow-y-auto no-scrollbar">
               <div className="flex flex-col p-4 gap-5">
                 {/* Controls Accordion */}
                 <div className="space-y-3">
@@ -3983,10 +4059,92 @@ export default function Home() {
 
                 </div>
 
-                {selected.description && (
-                  <div className="bg-neutral-900/20 p-4 rounded-2xl border border-neutral-900">
-                    <p className="text-[11px] text-neutral-500 leading-relaxed italic line-clamp-4">&ldquo;{selected.description}&rdquo;</p>
+                {/* Sua arte — uma aba dinâmica do painel, como Cores e Detalhes do
+                    PSD, não mais uma barra docada embaixo separada do resto: era a
+                    ÚNICA seção fora do scroll, com fundo e altura próprios fingindo
+                    ser uma região da tela em vez de mais um item da lista. */}
+                {faces.length > 0 && (
+                  <div className="border-t border-neutral-900 pt-3">
+                    <button
+                      onClick={() => setArtSectionCollapsed((v) => !v)}
+                      aria-expanded={!artSectionCollapsed}
+                      className="w-full flex items-center justify-between gap-2 px-1 py-1.5 text-[10px] font-medium text-neutral-500 hover:text-neutral-300 transition-ui rounded-lg"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        {faces.length > 1 && activeFace ? `Arte: ${activeFace.name}` : "Sua arte"}
+                      </span>
+                      <span className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono tabular-nums text-neutral-600">
+                          {soWidth && soHeight ? `${soWidth}×${soHeight}` : ""}
+                        </span>
+                        <ChevronDown className={`w-4 h-4 transition-transform [transition-duration:var(--dur-base)] ${artSectionCollapsed ? "-rotate-90" : ""}`} />
+                      </span>
+                    </button>
+
+                    {!artSectionCollapsed && (
+                      <div className="pt-2 flex flex-col gap-2">
+                        <div className={brandId && !artPreview ? "flex gap-2 items-stretch" : undefined}>
+                          <div
+                            onDrop={handleDrop}
+                            onDragOver={(e) => e.preventDefault()}
+                            onClick={() => !artPreview && fileInputRef.current?.click()}
+                            className={`flex flex-col gap-2 transition-colors relative ${
+                              artPreview
+                                ? ""
+                                : `rounded-2xl border-2 border-dashed cursor-pointer flex items-center justify-center px-3 py-3 group ${brandId ? "flex-1" : ""} border-neutral-800 hover:border-neutral-600 bg-neutral-900/30 hover:bg-neutral-900/50`
+                            }`}
+                          >
+                            {artPreview ? (
+                              <div onClick={(e) => e.stopPropagation()}>
+                                {/* `source`, não `full`: esta tela JÁ tem uma superfície
+                                    grande fixa no topo (cena/render). Duas imagens grandes
+                                    empilhadas obrigavam a montar o resultado de cabeça. */}
+                                <ArtFramePanel
+                                  variant="source"
+                                  artPreview={artPreview}
+                                  artDims={artDims}
+                                  frame={frame}
+                                  onFrameChange={setFrame}
+                                  soWidth={soWidth}
+                                  soHeight={soHeight}
+                                  fileName={artFile?.name || "Área de transferência"}
+                                  cropOpen={cropOpen}
+                                  onCropOpenChange={setCropOpen}
+                                  onClear={() => { clearSlot(activeSlot); setRenderResult(null); setCropOpen(false); }}
+                                  onReplace={() => fileInputRef.current?.click()}
+                                />
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-3 py-1">
+                                <div className="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center group-hover:bg-neutral-700 transition-colors shrink-0">
+                                  <ImageIcon className="w-4 h-4 text-neutral-500" />
+                                </div>
+                                <div>
+                                  <p className="text-xs font-bold text-neutral-400">
+                                    {faces.length > 1 && activeFace ? <>Arte para <span className="text-white">«{activeFace.name}»</span></> : "Clique ou arraste sua arte"}
+                                  </p>
+                                  <p className="text-[10px] text-neutral-500">JPG, PNG ou Ctrl+V</p>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Brand shortcuts — só quando sem arte */}
+                          {brandId && !artPreview && (
+                            <div className="flex flex-col gap-2 shrink-0 w-[4.5rem]">
+                              <button onClick={(e) => { e.stopPropagation(); loadBrandLogoAsArt(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Zap className="w-4 h-4" /><span>Logo</span></button>
+                              <button onClick={(e) => { e.stopPropagation(); openLibrary(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Library className="w-4 h-4" /><span>Library</span></button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {selected.description && !pareceIngles(selected.description) && (
+                  <p className="text-[11px] text-neutral-500 leading-relaxed italic line-clamp-4">&ldquo;{selected.description}&rdquo;</p>
                 )}
 
                 <PsdDetails
@@ -3999,97 +4157,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Art Input — colapsável. Hidden quando não há faces editáveis. */}
-            {faces.length > 0 && (
-              <div className="shrink-0 flex flex-col border-t border-neutral-900 bg-neutral-950">
-              {/* Header — clica para colapsar.
-                  Era `h-8` com texto de 9px: o único caminho de volta para a seção da
-                  arte depois de colapsada, e quase invisível. Alvo de 36px e texto de
-                  10px — continua discreto, mas agora é um alvo. */}
-              <button
-                onClick={() => setArtSectionCollapsed((v) => !v)}
-                aria-expanded={!artSectionCollapsed}
-                className="h-9 flex items-center justify-between px-4 w-full group select-none hover:bg-white/5 transition-colors"
-              >
-                <p className="text-[10px] font-medium text-neutral-400 group-hover:text-neutral-200 transition-colors truncate">
-                  {faces.length > 1 && activeFace ? `Arte: ${activeFace.name}` : "Sua arte"}
-                </p>
-                {/* A MEDIDA DA SUPERFÍCIE, sempre visível.
-                    Ela existia em dois lugares e nenhum dos dois serve para quem
-                    ainda vai CRIAR a arte: a lista de Smart Objects só aparece com
-                    duas faces ou mais, e a linha do `ArtFramePanel` exige a arte já
-                    anexada e a seção aberta. PSD de uma face, seção fechada — que é
-                    o estado padrão — não dizia em lugar nenhum para quantos pixels
-                    desenhar. Aqui é um termo no cabeçalho que já existe: zero caixa
-                    nova, zero altura nova, e é o número que decide o arquivo que a
-                    pessoa vai abrir no Figma antes de voltar. */}
-                <span className="ml-auto mr-2 shrink-0 text-[10px] font-mono tabular-nums text-neutral-600 group-hover:text-neutral-400 transition-ui">
-                  {soWidth && soHeight ? `${soWidth}×${soHeight}` : ""}
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-neutral-500 group-hover:text-neutral-300 transition-colors [transition-duration:var(--dur-base)] ${artSectionCollapsed ? "" : "rotate-180"}`} />
-              </button>
-
-              {/* Conteúdo colapsável */}
-              {!artSectionCollapsed && (
-                <div className="px-4 pb-4 flex flex-col gap-2">
-                  <div className={brandId && !artPreview ? "flex gap-2 items-stretch" : undefined}>
-                    <div
-                      onDrop={handleDrop}
-                      onDragOver={(e) => e.preventDefault()}
-                      onClick={() => !artPreview && fileInputRef.current?.click()}
-                      className={`rounded-2xl flex flex-col gap-2 transition-colors relative ${
-                        artPreview
-                          ? "border border-neutral-800 bg-neutral-900/40 p-2"
-                          : `border-2 border-dashed cursor-pointer flex items-center justify-center px-3 py-3 group ${brandId ? "flex-1" : ""} border-neutral-800 hover:border-neutral-600 bg-neutral-900/30 hover:bg-neutral-900/50`
-                      }`}
-                    >
-                      {artPreview ? (
-                        <div onClick={(e) => e.stopPropagation()}>
-                          {/* `source`, não `full`: esta tela JÁ tem uma superfície
-                              grande logo acima (cena/render). Duas imagens grandes
-                              empilhadas obrigavam a montar o resultado de cabeça. */}
-                          <ArtFramePanel
-                            variant="source"
-                            artPreview={artPreview}
-                            artDims={artDims}
-                            frame={frame}
-                            onFrameChange={setFrame}
-                            soWidth={soWidth}
-                            soHeight={soHeight}
-                            fileName={artFile?.name || "Área de transferência"}
-                            cropOpen={cropOpen}
-                            onCropOpenChange={setCropOpen}
-                            onClear={() => { clearSlot(activeSlot); setRenderResult(null); setCropOpen(false); }}
-                          />
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-3 py-1">
-                          <div className="w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center group-hover:bg-neutral-700 transition-colors shrink-0">
-                            <ImageIcon className="w-4 h-4 text-neutral-500" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold text-neutral-400">
-                              {faces.length > 1 && activeFace ? <>Arte para <span className="text-white">«{activeFace.name}»</span></> : "Clique ou arraste sua arte"}
-                            </p>
-                            <p className="text-[10px] text-neutral-500">JPG, PNG ou Ctrl+V</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Brand shortcuts — só quando sem arte */}
-                    {brandId && !artPreview && (
-                      <div className="flex flex-col gap-2 shrink-0 w-[4.5rem]">
-                        <button onClick={(e) => { e.stopPropagation(); loadBrandLogoAsArt(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Zap className="w-4 h-4" /><span>Logo</span></button>
-                        <button onClick={(e) => { e.stopPropagation(); openLibrary(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Library className="w-4 h-4" /><span>Library</span></button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            )}
-
             {/* Actions Footer */}
             <div className="p-4 border-t border-neutral-900 bg-neutral-950/80 backdrop-blur shrink-0 space-y-4 shadow-[0_-8px_24px_rgba(0,0,0,0.5)]">
               {/* A decisão automática de enquadramento é dita em voz alta e tem
@@ -4101,7 +4168,11 @@ export default function Home() {
                    no `title`: invisível no teclado, invisível no toque, e visível no
                    mouse apenas para quem já desconfiava. Agora é a frase, e o desfazer
                    virou um alvo com cara de alvo em vez de texto solto. */
-                <div className="flex items-center gap-3 text-[10px] text-neutral-500">
+                <div
+                  className={`flex items-center gap-3 text-[10px] text-neutral-500 [transition-duration:var(--dur-slow)] transition-opacity ${
+                    framingHintDim ? "opacity-40 hover:opacity-100" : "opacity-100"
+                  }`}
+                >
                   <span className="min-w-0 flex-1 leading-relaxed">{framingHint.reason}</span>
                   <button
                     onClick={() => {
@@ -4143,18 +4214,15 @@ export default function Home() {
                   novo seja preciso e não esteja à mão. */}
               {filledCount > 0 && (
               <div className="flex gap-2">
-                <button
-                  onClick={() => handleRender(true)}
-                  disabled={renderDisabled}
-                  className="flex-1 py-3 rounded-xl border border-neutral-800 text-xs font-bold text-neutral-300 disabled:opacity-30 hover:bg-neutral-900 hover:text-white transition-ui press"
-                >
-                  Prévia
-                </button>
+                {/* "Prévia" saiu: a prévia já dispara sozinha (soltar/ajustar a
+                    arte redispara `handleRender(true)`, ver o `useEffect` de
+                    auto-preview acima) — um botão para repetir um gesto automático
+                    era ação morta na tela mais visitada do painel. */}
                 {finalReady ? (
                   <a
                     href={renderResult!}
                     download={`${selected.name.replace(/\s+/g, "_")}_mockup.png`}
-                    className="flex-[1.4] flex items-center justify-center gap-2 py-3 rounded-xl bg-acc2 text-neutral-950 text-xs font-semibold hover:bg-acc2/90 transition-ui press shadow-lg shadow-acc2/10"
+                    className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-acc2 text-neutral-950 text-xs font-semibold hover:bg-acc2/90 transition-ui press shadow-lg shadow-acc2/10"
                   >
                     <Download className="w-4 h-4" /> Baixar PNG
                   </a>
@@ -4162,7 +4230,7 @@ export default function Home() {
                   <button
                     onClick={() => handleRender(false)}
                     disabled={renderDisabled}
-                    className="flex-[1.4] py-3 rounded-xl text-xs font-semibold bg-acc2 text-neutral-950 disabled:opacity-30 hover:bg-acc2/90 shadow-lg shadow-acc2/10 transition-ui press"
+                    className="flex-1 py-3 rounded-xl text-xs font-semibold bg-acc2 text-neutral-950 disabled:opacity-30 hover:bg-acc2/90 shadow-lg shadow-acc2/10 transition-ui press"
                   >
                     Gerar PNG{faces.length > 1 ? ` · ${filledCount}/${faces.length}` : ""}
                   </button>
@@ -4513,7 +4581,7 @@ export default function Home() {
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold tracking-tight">Ocultos</h3>
                 <p className="text-[10px] text-neutral-500 font-semibold mt-0.5">
-                  {hiddenIds.size} fora do grid · os arquivos continuam no disco
+                  {hiddenIds.size} fora do grid, os arquivos continuam no disco
                 </p>
               </div>
             </div>
@@ -4741,7 +4809,7 @@ export default function Home() {
               {!dupesScanning && !dupesError && dupesGroups.length === 0 && !dupesSummary && (
                 <div className="flex flex-col items-center justify-center h-48 gap-3 text-neutral-500">
                   <HardDrive className="w-10 h-10 opacity-20" />
-                  <p className="text-xs font-semibold">Clique em Re-escanear para iniciar</p>
+                  <p className="text-xs font-semibold">Nenhum escaneamento ainda</p>
                 </div>
               )}
 
@@ -5001,7 +5069,7 @@ export default function Home() {
                         <img 
                           src={asset.thumbnail} 
                           alt={asset.label} 
-                          className="w-full h-full object-contain filter drop-shadow-2xl transition-transform [transition-duration:var(--dur-slow)] group-hover:scale-105"
+                          className="w-full h-full object-contain filter drop-shadow-2xl"
                         />
                       </div>
                       <div className="px-1">
@@ -5037,7 +5105,10 @@ export default function Home() {
         hint={selected ? `Aplicar em ${selected.name}` : "Escolha um mockup depois"}
       />
 
-      {/* Mesma config do editor — um só jeito de dar retorno no produto inteiro. */}
+      {/* Mesma config do editor — um só jeito de dar retorno no produto inteiro.
+          EXCEÇÃO ao token de cor: `theme="dark"` é fixo aqui, independente do tema
+          da página — trocar por `var(--foreground)` (que muda com o tema) apagaria
+          o texto do toast quando a raiz estivesse em modo claro. */}
       <Toaster
         theme="dark"
         position="bottom-right"

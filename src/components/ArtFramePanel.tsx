@@ -14,12 +14,14 @@
  * outro, rolando entre eles. Em `source` a arte é FONTE (miniatura + nome +
  * controles) e o recorte abre sob demanda, então sobra uma superfície grande só.
  */
-import { useEffect, useState } from "react";
-import { Crop, Shrink, Scaling, X, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Crop, Pencil, Shrink, Scaling, X, SlidersHorizontal, Crosshair, RotateCcw } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { ColorPicker } from "@/components/ui/ColorPicker";
+import { IconButton } from "@/components/ui/IconButton";
 import { IconSegmented } from "@/components/ui/IconSegmented";
+import { TooltipProvider } from "@/components/ui/Tooltip";
 import { dec } from "@/lib/utils";
 import {
   type FrameConfig,
@@ -55,6 +57,25 @@ export function ArtCropSurface({
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
 
+  // Recentraliza sem perder o zoom (arrastou pra fora, quer voltar ao meio) —
+  // separado do reset total porque são dois pedidos diferentes: "desloquei" vs
+  // "quero começar de novo".
+  const center = () => setPos({ x: 0, y: 0 });
+  const reset = () => { setZoom(1); center(); };
+
+  // O `onDoubleClick` nativo NUNCA chega aqui: o mousedown que o react-easy-crop
+  // usa pra iniciar o arraste consome o clique antes do navegador reconhecer o
+  // par como duplo-clique (medido — o evento sintético `dblclick` não dispara,
+  // só a chamada direta da prop funciona). Contagem manual por timestamp no
+  // `onClick` é o que sobrevive: um clique sozinho (sem arrastar) sempre chega
+  // até aqui, mesmo com o mousedown já processado pela lib.
+  const lastClickRef = useRef(0);
+  const handleClick = () => {
+    const now = Date.now();
+    if (now - lastClickRef.current < 350) reset();
+    lastClickRef.current = now;
+  };
+
   return (
     <div className={fill ? "absolute inset-0 flex flex-col" : "flex flex-col gap-2"}>
       <div
@@ -63,6 +84,12 @@ export function ArtCropSurface({
             ? "relative flex-1 min-h-0 w-full overflow-hidden bg-black"
             : `relative ${heightClass ?? "h-44"} w-full overflow-hidden rounded-xl bg-black`
         }
+        /* O react-easy-crop já escuta scroll (zoom) e setas com Shift = passo fino
+           (reduz o passo ×0.2, embutido na lib) no próprio elemento focável que ele
+           desenha — nada aqui reimplementa isso, só o título torna descobrível o
+           que já funciona. Duplo clique é NOSSO: a lib não tem esse gesto. */
+        title="Arraste para mover · scroll para zoom · setas movem, Shift = ajuste fino · duplo clique centraliza"
+        onClick={handleClick}
       >
         <Cropper
           image={artPreview}
@@ -91,6 +118,13 @@ export function ArtCropSurface({
           className="h-1 flex-1 accent-white"
         />
         <span className="text-[10px] text-zinc-500 shrink-0 tabular-nums">{dec(zoom)}×</span>
+        {/* TooltipProvider LOCAL, não do app: este painel roda fora do rail do
+            editor (a única árvore que já tem um lá em cima), e o IconButton
+            exige o contexto pra funcionar. Blast radius de duas linhas. */}
+        <TooltipProvider delayDuration={300}>
+          <IconButton icon={Crosshair} label="Centralizar (mantém o zoom)" onClick={center} iconSize={14} />
+          <IconButton icon={RotateCcw} label="Redefinir recorte (zoom 1× e centralizado)" onClick={reset} iconSize={14} />
+        </TooltipProvider>
       </div>
     </div>
   );
@@ -106,6 +140,10 @@ export interface ArtFramePanelProps {
   soHeight?: number;
   fileName?: string;
   onClear?: () => void;
+  /** Troca a arte por outra, sem passar por "limpar → soltar de novo". Sem isto
+   * a miniatura em `source` era só retrato — identificava o arquivo e não fazia
+   * nada, e a única forma de trocar era invisível (arrastar por cima). */
+  onReplace?: () => void;
   /** Tailwind height class for the preview/cropper area. */
   previewHeightClass?: string;
   /** Compact mode shrinks the type scale for the floating panel. */
@@ -141,6 +179,7 @@ export default function ArtFramePanel({
   soHeight,
   fileName,
   onClear,
+  onReplace,
   previewHeightClass = "h-44",
   compact = false,
   variant = "full",
@@ -219,12 +258,32 @@ export default function ArtFramePanel({
         {/* Em `source` a arte aparece como MINIATURA: identifica o arquivo sem
             virar uma segunda superfície grande. */}
         {isSource && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={artPreview}
-            alt=""
-            className="w-10 h-10 rounded-lg bg-black object-contain shrink-0 border border-zinc-800"
-          />
+          onReplace ? (
+            <button
+              type="button"
+              onClick={onReplace}
+              title="Trocar imagem"
+              aria-label="Trocar imagem"
+              className="relative w-10 h-10 rounded-lg shrink-0 border border-zinc-800 hover:border-zinc-600 transition-colors group/thumb"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={artPreview} alt="" className="w-full h-full rounded-lg bg-black object-contain" />
+              {/* Selo sempre visível, não só no hover: a miniatura sozinha lia como
+                  retrato do arquivo, não como controle. É a mesma lógica do resto do
+                  painel — estado permanente não pode depender de descobrir passando
+                  o mouse. */}
+              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white text-black flex items-center justify-center shadow-md group-hover/thumb:bg-acc2 transition-colors">
+                <Pencil className="w-2.5 h-2.5" />
+              </span>
+            </button>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={artPreview}
+              alt=""
+              className="w-10 h-10 rounded-lg bg-black object-contain shrink-0 border border-zinc-800"
+            />
+          )
         )}
         <div className="min-w-0 flex-1">
           <p className={`${nameSize} font-bold text-white truncate`}>{fileName || "Artwork"}</p>
@@ -239,12 +298,17 @@ export default function ArtFramePanel({
              *
              * A ampliação fica SEMPRE visível e só muda de cor. Aviso que aparece e some
              * ensina a não ler a linha; termo permanente que às vezes acende é régua. */
-            <p className={`${dimsSize} text-zinc-500 truncate`}>
-              {artDims.width}×{artDims.height}px
-              {soWidth && soHeight ? ` → superfície ${Math.round(soWidth)}×${Math.round(soHeight)}` : ""}
+            <p className={`${dimsSize} text-zinc-500 truncate inline-flex items-center gap-1`}>
+              <span>{artDims.width}×{artDims.height}px</span>
+              {soWidth && soHeight && (
+                <>
+                  <ArrowRight className="w-3 h-3 shrink-0" aria-hidden />
+                  <span>superfície {Math.round(soWidth)}×{Math.round(soHeight)}</span>
+                </>
+              )}
               {upscale > 0 && (
                 <>
-                  {" · "}
+                  {", "}
                   {/* Âmbar, não verde. O termo marcado estava em `text-acc`, que é o
                       verde de PROGRESSO da BOXY — cor de "está indo bem" avisando que o
                       PNG vai sair borrado. Verde é ação e progresso nesta marca; ressalva

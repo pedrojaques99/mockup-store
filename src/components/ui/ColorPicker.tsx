@@ -4,8 +4,9 @@
  * ColorPicker — swatches + cor livre, no padrão que já existia no `ArtFramePanel`.
  *
  * Colhido de `ArtFramePanel.tsx` (o bloco "Fundo"), que era o seletor de cor
- * mais maduro do repo e estava duplicado no `art-framer.tsx` legado. Aqui ele
- * vira primitivo e serve os dois casos: fundo da arte (onde `null` = sem fundo)
+ * mais maduro do repo e estava duplicado no `art-framer.tsx` legado (removido —
+ * zero importadores reais). Aqui ele vira primitivo e serve os dois casos:
+ * fundo da arte (onde `null` = sem fundo)
  * e cor de camada do PSD (onde não existe "sem cor").
  *
  * O input é o `<input type="color">` NATIVO, escondido atrás da bolinha. É de
@@ -52,24 +53,62 @@ export function ColorPicker({
   disabled?: boolean;
   className?: string;
 }) {
-  const emSwatch = swatches.some((s) => mesmaCor(s.valor, value));
-  const custom = !!value && !emSwatch;
+  /* Espelho local: o <input type="color"> nativo dispara `input` a cada pixel do
+   * arraste (dezenas de vezes por segundo). Sem isto, cada uma virava um
+   * `onColorChange` até o pai — que guarda a cor no estado da PÁGINA inteira
+   * (`colorOverrides`) e reprocessa a árvore toda vez. `live` responde na hora
+   * pro botão acompanhar o dedo; o pai só recebe a cor 120ms depois do arraste
+   * parar — rápido o bastante pra parecer instantâneo ao soltar, raro o
+   * bastante pra não travar no meio do gesto. */
+  const [live, setLive] = React.useState(value);
+  const liveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Ressincroniza com o prop quando ele muda POR FORA (outro swatch, troca de
+  // mockup) — sem `useEffect`: ajustar estado durante a própria renderização é
+  // o padrão recomendado pra isto, e evita o re-render em cascata de sincronizar
+  // via efeito. Mudança que veio DAQUI (drag em curso) não bate: `live` já é o
+  // valor novo antes do prop alcançar, então a condição fica quieta.
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setLive(value);
+  }
+
+  React.useEffect(() => () => { if (liveTimer.current) clearTimeout(liveTimer.current); }, []);
+
+  const commit = (cor: string | null, imediato = false) => {
+    setLive(cor);
+    if (liveTimer.current) clearTimeout(liveTimer.current);
+    if (imediato) { onChange(cor); return; }
+    liveTimer.current = setTimeout(() => onChange(cor), 120);
+  };
+
+  const emSwatch = swatches.some((s) => mesmaCor(s.valor, live));
+  const custom = !!live && !emSwatch;
+
+  /* Um swatch só (o caso comum: "cor original do arquivo") não merece dois
+   * círculos lado a lado — um mostrando a opção, outro sempre do lado só pra
+   * abrir o seletor nativo. Vira UM: mostra a cor em vigor agora (original ou
+   * escolhida) e abre o picker em qualquer clique. Com 2+ swatches (ex.: Fundo
+   * — transparente/branco/preto/marca) o atalho de cada um continua valendo a
+   * pena, e a lista se mantém. */
+  const solo = swatches.length === 1 ? swatches[0] : null;
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
       {label && <span className="text-[10px] text-zinc-500 shrink-0">{label}</span>}
       <div className="flex items-center gap-1.5">
-        {swatches.map((s) => (
+        {!solo && swatches.map((s) => (
           <button
             key={String(s.valor)}
             type="button"
             title={s.titulo}
             aria-label={s.titulo}
-            aria-pressed={mesmaCor(s.valor, value)}
+            aria-pressed={mesmaCor(s.valor, live)}
             disabled={disabled}
-            onClick={() => onChange(s.valor)}
+            onClick={() => commit(s.valor, true)}
             className={`w-5 h-5 rounded-full border transition-ui disabled:opacity-40 ${
-              mesmaCor(s.valor, value)
+              mesmaCor(s.valor, live)
                 ? "ring-2 ring-acc2 border-acc2"
                 : "border-zinc-700 hover:border-zinc-500"
             }`}
@@ -78,22 +117,24 @@ export function ColorPicker({
         ))}
 
         <label
-          title="Cor personalizada"
+          title={solo ? (custom ? "Cor personalizada" : solo.titulo) : "Cor personalizada"}
           className={`w-5 h-5 rounded-full border grid place-items-center overflow-hidden transition-ui ${
             disabled ? "opacity-40" : "cursor-pointer"
           } ${custom ? "ring-2 ring-acc2 border-acc2" : "border-zinc-700 hover:border-zinc-500"}`}
           style={{
-            background: custom
-              ? (value as string)
+            background: solo
+              ? (live ?? solo.valor ?? "#ffffff")
+              : custom
+              ? (live as string)
               : "conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)",
           }}
         >
           <input
             type="color"
-            value={value ?? "#ffffff"}
+            value={live ?? "#ffffff"}
             disabled={disabled}
-            onChange={(e) => onChange(e.target.value)}
-            aria-label={label ? `${label} — cor personalizada` : "Cor personalizada"}
+            onChange={(e) => commit(e.target.value)}
+            aria-label={label ? `${label}, cor personalizada` : "Cor personalizada"}
             className="opacity-0 w-full h-full cursor-pointer"
           />
         </label>

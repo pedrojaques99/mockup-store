@@ -14,7 +14,7 @@
  * da página — a página guardava um `useState` que só esta caixa lia.
  */
 import { useState } from "react";
-import { Settings2, ChevronDown } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { dec } from "@/lib/utils";
 import type { PsdInfo } from "./types";
 
@@ -33,17 +33,18 @@ export function PsdDetails({ psdInfo, psdPath, psdSizeBytes, hiddenLayers, onTog
   const ajustes = psdInfo?.adjustments.filter((a) => !a.hidden) ?? [];
 
   return (
-    <div className="border-t border-neutral-900 pt-3 pb-6">
+    <div className="pt-1 pb-2">
+      {/* Ícone só, canto discreto — não uma linha de texto reivindicando espaço
+          fixo pra 3% de quem lê ficha técnica. `>_` é o mesmo alfabeto do resto
+          do painel (mono, tabular), sem inventar metáfora nova. */}
       <button
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
-        className="w-full flex items-center justify-between gap-2 px-1 py-1.5 text-[10px] font-medium text-neutral-500 hover:text-neutral-300 transition-ui rounded-lg"
+        aria-label="Detalhes do PSD"
+        title="Detalhes do PSD"
+        className={`p-1 rounded-lg transition-ui ${aberto ? "text-neutral-300 bg-white/5" : "text-neutral-700 hover:text-neutral-400"}`}
       >
-        <span className="flex items-center gap-2">
-          <Settings2 className="w-3.5 h-3.5" />
-          Detalhes do PSD
-        </span>
-        <ChevronDown className={`w-4 h-4 transition-transform [transition-duration:var(--dur-base)] ${aberto ? "" : "-rotate-90"}`} />
+        <Terminal className="w-3.5 h-3.5" />
       </button>
 
       {aberto && (

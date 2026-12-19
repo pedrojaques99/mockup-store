@@ -63,8 +63,22 @@ interface Usuario {
 type Aba = "acervo" | "conta" | "chaves" | "avancado";
 type EstadoTeste = { estado: "testando" | "ok" | "falhou"; motivo?: string };
 
-/** O aviso de campo travado. Fica numa constante porque aparece em três lugares. */
-const TRAVADO = "definido no .env.local, e o arquivo vence o painel";
+// Atalho do Google Drive vira caminho tipo
+// "H:/.shortcut-targets-by-id/<id>/[ MOCKUPS BOXY ]" — o hash do meio
+// não diz nada pro usuário, e o `truncate` do CSS corta pela DIREITA: numa
+// linha só, o nome de pasta que interessa (o último segmento) nunca aparecia,
+// só o hash. Aqui o nome de pasta vira o rótulo, o caminho completo desce pra
+// legenda (ainda visível, ainda no tooltip via `title`).
+function folderDisplayName(caminho: string): string {
+  const partes = caminho.split(/[/\\]/).filter(Boolean);
+  return partes[partes.length - 1] || caminho;
+}
+
+/** O aviso de campo travado. Fica numa constante porque aparece em três lugares.
+ *  A transparência é obrigatória (senão a pessoa digita, salva e nada muda sem
+ *  erro nenhum — ver cabeçalho do arquivo), mas o nome do arquivo de config é
+ *  jargão de quem editou o .env.local, não de quem só usa o painel. */
+const TRAVADO = "vindo do ambiente do servidor — este campo não muda por aqui";
 
 function Bolinha({ ligado, titulo }: { ligado: boolean; titulo?: string }) {
   return (
@@ -315,8 +329,13 @@ export function ConfigPanel({ onAbrirDuplicatas }: { onAbrirDuplicatas?: () => v
                     title={p.existe ? "pasta encontrada" : "pasta não encontrada nesta máquina"}
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.existe ? "bg-emerald-400" : "bg-amber-400"}`}
                   />
-                  <span className="text-[11px] font-mono text-neutral-300 truncate flex-1">
-                    {p.caminho}
+                  <span className="min-w-0 flex-1" title={p.caminho}>
+                    <span className="block text-[11px] font-semibold text-neutral-300 truncate">
+                      {folderDisplayName(p.caminho)}
+                    </span>
+                    <span className="block text-[9px] font-mono text-neutral-600 truncate">
+                      {p.caminho}
+                    </span>
                   </span>
                   {!p.existe && (
                     <span className="text-[10px] font-bold text-amber-400 shrink-0">
@@ -433,7 +452,7 @@ export function ConfigPanel({ onAbrirDuplicatas }: { onAbrirDuplicatas?: () => v
                     rel="noopener noreferrer"
                     className="text-[11px] text-neutral-300 hover:text-white underline flex items-center gap-1.5"
                   >
-                    <ExternalLink className="w-3 h-3" /> A aba não abriu? Clique aqui
+                    <ExternalLink className="w-3 h-3" /> A aba não abriu?
                   </a>
                 )}
                 {erroLogin && <p className="text-[10px] text-red-300">{erroLogin}</p>}

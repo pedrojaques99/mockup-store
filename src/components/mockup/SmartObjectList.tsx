@@ -36,6 +36,19 @@ export interface SmartObjectListProps {
   onColorChange: (path: string, hex: string | null) => void;
 }
 
+// O Photoshop deixa o smart object recém-criado com esse nome (ou "Layer N")
+// até alguém renomear a camada — e boa parte do acervo nunca foi renomeada.
+// Mostrar isso cru na UI vaza dado interno do arquivo pro cliente final; o
+// grupo-pai no path (ex: "Paper Mockup") já é o nome que a pessoa reconhece.
+const PLACEHOLDER_SO_NAME = /^\[double click to edit\]$|^layer\s*\d+$/i;
+
+function displaySoName(so: { name: string; path: string }): string {
+  if (!PLACEHOLDER_SO_NAME.test(so.name.trim())) return so.name;
+  const partes = so.path ? so.path.split(" > ") : [];
+  const grupoPai = partes.length > 1 ? partes[partes.length - 2] : null;
+  return grupoPai || so.name;
+}
+
 export function SmartObjectList({
   psdInfo,
   faces,
@@ -57,11 +70,11 @@ export function SmartObjectList({
   const soMostraCor = psdInfo.smartObjects.length <= 1;
 
   return (
-    <div className="bg-neutral-900/30 border border-neutral-800 rounded-2xl overflow-hidden">
+    <div>
       <button
         onClick={() => onAbertoChange(!aberto)}
         aria-expanded={aberto}
-        className="w-full flex items-center justify-between px-4 py-3 text-[10px] font-medium text-neutral-500 hover:bg-white/5 transition-ui"
+        className="w-full flex items-center justify-between py-1.5 text-[10px] font-medium text-neutral-500 hover:text-neutral-300 transition-ui"
       >
         <div className="flex items-center gap-2 text-neutral-300">
           <Layers className="w-3.5 h-3.5 text-neutral-500" />
@@ -71,7 +84,7 @@ export function SmartObjectList({
       </button>
 
       {aberto && (
-        <div className="border-t border-neutral-800 overflow-y-auto max-h-72 no-scrollbar">
+        <div className="overflow-y-auto max-h-72 no-scrollbar">
           {!soMostraCor && psdInfo.smartObjects.map((so, i) => {
             const alvo = so.path || so.name;
             const faceIdx = faces.findIndex((f) => f.smartObject === alvo || f.name === so.name);
@@ -90,7 +103,7 @@ export function SmartObjectList({
                 <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-white" : isFace ? "bg-neutral-600" : "bg-neutral-800"}`} />
 
                 <div className="flex-1 min-w-0">
-                  <p className={`text-[11px] font-bold truncate ${isActive ? "text-white" : isFace ? "text-neutral-300" : "text-neutral-500"}`}>{so.name}</p>
+                  <p className={`text-[11px] font-bold truncate ${isActive ? "text-white" : isFace ? "text-neutral-300" : "text-neutral-500"}`}>{displaySoName(so)}</p>
                   {so.path && so.path.includes(" > ") && (
                     <p className="text-[9px] text-neutral-500 truncate">{so.path.split(" > ").slice(0, -1).join(" › ")}</p>
                   )}
@@ -152,9 +165,9 @@ export function SmartObjectList({
                         {c.name}
                       </p>
                       <p className="text-[9px] text-neutral-500 truncate">
-                        {c.hidden ? "oculta no arquivo · " : ""}
+                        {c.hidden ? "oculta no arquivo, " : ""}
                         {c.blendMode}
-                        {c.opacity < 1 ? ` · ${Math.round(c.opacity * 100)}%` : ""}
+                        {c.opacity < 1 ? `, ${Math.round(c.opacity * 100)}%` : ""}
                       </p>
                     </div>
                     <ColorPicker

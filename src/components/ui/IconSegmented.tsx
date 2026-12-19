@@ -47,7 +47,7 @@ export function IconSegmented<T extends string>({
   iconSize?: number;
 }) {
   return (
-    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0,1fr))` }}>
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns ?? options.length}, minmax(0,1fr))` }}>
       {options.map((o) => {
         const on = value === o.value;
         const Icon = o.icon;
@@ -59,7 +59,10 @@ export function IconSegmented<T extends string>({
               aria-pressed={on}
               onClick={() => onChange(o.value)}
               className={cn(
-                "flex items-center justify-center py-1.5 rounded-lg border text-[10px] font-medium transition-ui press",
+                // Só `py` (sem `px`) deixava o hit-box mais estreito que alto — o ícone
+                // de 14px sobrava sem ar nas laterais, e num grupo de 3+ lia como
+                // pastilhas espremidas uma na outra.
+                "flex items-center justify-center px-2 py-1.5 rounded-lg border text-[10px] font-medium transition-ui press",
                 on ? SELECTED[o.variant ?? variant] : IDLE,
               )}
             >
