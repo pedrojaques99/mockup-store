@@ -3,6 +3,7 @@ import { existsSync } from "fs";
 import { getDb } from "@/lib/db";
 import { computeFaces } from "@visant/psd-engine";
 import { scanPsd, type ColorSlot } from "@/lib/psd-scan";
+import { paraLocal } from "@/lib/psd-roots";
 
 /**
  * Cor sólida de um PSD indexado ANTES do campo existir.
@@ -18,7 +19,10 @@ import { scanPsd, type ColorSlot } from "@/lib/psd-scan";
  */
 const cacheCores = new Map<string, ColorSlot[]>();
 
-function coresDoDisco(filePath?: string): ColorSlot[] {
+function coresDoDisco(gravado?: string): ColorSlot[] {
+  // O catálogo local grava `{acervo}/rel`. Testar esse texto cru no disco falhava sempre, e a
+  // troca de cor não aparecia em PSD nenhum de quem usa o catálogo local.
+  const filePath = paraLocal(gravado);
   if (!filePath || !existsSync(filePath)) return [];
   const emCache = cacheCores.get(filePath);
   if (emCache) return emCache;

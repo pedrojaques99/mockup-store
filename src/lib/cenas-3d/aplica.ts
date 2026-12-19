@@ -1,0 +1,38 @@
+/** Estado do estúdio → motor. Usado pela tela, pela exportação e pela galeria. */
+import { useCenas3D } from "@/stores/cenas-3d";
+import { compoe } from "./enquadre";
+import { Motor } from "./motor";
+import { ehArte, ehCor, type Cena3D } from "./tipos";
+
+/** `so` limita às áreas que mudaram: compor e subir textura é a parte cara. */
+export function aplica(m: Motor, guia: boolean, so?: Set<string>) {
+  const s = useCenas3D.getState(), c = m.cena;
+  const cores = Object.fromEntries(c.areas.filter(ehCor).flatMap((a) => { const k = s.cores[`${c.cena}/${a.id}`]; return k ? [[a.id, k]] : []; }));
+  const aj = { cores, fiel: s.fiel ? 1 : 0, grao: s.grao };
+  for (const a of c.areas.filter(ehArte)) {
+    if (so && !so.has(a.id)) continue;
+    const v = s.artes[`${c.cena}/${a.id}`];
+    m.poeArte(a.id, compoe(a, v?.arte ?? null, v?.enquadre ?? null, m.corDaPeca(a, aj), guia));
+  }
+  m.desenha(aj);
+}
+
+export const emBlob = (c: HTMLCanvasElement, tipo: "png" | "jpg") =>
+  new Promise<Blob>((ok, ruim) => c.toBlob((b) => (b ? ok(b) : ruim(new Error("O navegador não conseguiu gerar a imagem."))), tipo === "png" ? "image/png" : "image/jpeg", 0.94));
+
+export function baixa(b: Blob, nome: string) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/** Abre a cena fora da tela, aplica o estado e devolve a imagem. `largura` reduz para miniatura. */
+export async function fotografa(cena: Cena3D, op: { tipo: "png" | "jpg"; alto?: boolean; largura?: number; sinal?: AbortSignal }) {
+  const tela = document.createElement("canvas"), m = await Motor.abrir(cena, tela, { alto: op.alto, sinal: op.sinal });
+  try {
+    aplica(m, false);
+    if (!op.largura) return await emBlob(tela, op.tipo);
+    const p = document.createElement("canvas"); p.width = op.largura; p.height = Math.round((op.largura * cena.h) / cena.w);
+    const x = p.getContext("2d")!; x.imageSmoothingQuality = "high"; x.drawImage(tela, 0, 0, p.width, p.height);
+    return await emBlob(p, op.tipo);
+  } finally { m.fecha(); }
+}

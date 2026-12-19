@@ -33,6 +33,24 @@ botão **?** do topo.
 **Tem uma foto sua em vez de um PSD?** `/photo-mockup` (o *Scene Maker*) detecta a
 superfície anunciante na foto e coloca a arte por cima — sem Photoshop e sem PSD.
 
+## Cenas 3D
+
+Cenas feitas no Blender, sem marca, prontas para receber a sua arte. A troca é na hora, no
+navegador: sombra, reflexo e desfoque acompanham a arte, sem Photoshop, sem Blender e sem
+crédito de IA.
+
+```bash
+npm run cenas   # baixa as cenas (uma vez só; depois funciona sem internet)
+npm run dev     # abra http://localhost:3000/cenas-3d
+```
+
+1. **Solte uma arte na galeria** para vê-la em todas as cenas de uma vez.
+2. **Abra uma cena.** Arraste a arte para mover, role para ampliar, troque as cores e o ângulo.
+3. **Baixe** um PNG, ou todas as cenas num .zip.
+
+Quer só algumas? `npm run cenas -- livro notebook`. Precisa de um navegador com WebGL2, que é
+qualquer um atual. Como funciona por dentro: [`docs/PLAN-cenas-3d.md`](docs/PLAN-cenas-3d.md).
+
 ## Rodando
 
 ```bash

@@ -1273,11 +1273,11 @@ function PhotoMockupPageInner() {
     <div className="scene-maker min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
 
       {/* ── Shell Header ─────────────────────────────────────────────── */}
-      <header className="h-14 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-md flex items-center justify-between px-4 shrink-0 z-50 relative">
+      <header className="h-14 border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-md flex items-center justify-between gap-2 px-4 shrink-0 z-50 relative">
 
         {/* Left: brand + nav */}
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 pr-4 border-r border-zinc-800">
+        <div className="flex items-center gap-1 sm:gap-4">
+          <div className="flex items-center gap-2 pr-2 sm:pr-4 border-r border-zinc-800 shrink-0">
             {/* Sem `label` aqui: a aba ativa da nav ao lado já diz "Scene Maker".
                 Com o descritor, a mesma palavra aparecia duas vezes em 200px. */}
             <BoxyMark />
@@ -1292,7 +1292,8 @@ function PhotoMockupPageInner() {
             </Link>
             <Link
               href="/photo-mockup"
-              className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-white/8 text-white border border-white/10 transition-ui"
+              // No celular a aba ativa já é a tela: o rótulo some antes de quebrar em duas linhas.
+              className="hidden sm:flex px-3 py-1.5 rounded-lg text-xs font-medium items-center gap-1.5 bg-white/8 text-white border border-white/10 transition-ui"
             >
               <Camera size={11} />
               Scene Maker
@@ -1301,7 +1302,7 @@ function PhotoMockupPageInner() {
         </div>
 
         {/* Right: novo projeto + abrir/salvar .vsn + undo/redo + pipeline */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
           <input
             id="vsn-input" type="file" accept=".vsn" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) openProject(f); e.target.value = ""; }}

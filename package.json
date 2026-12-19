@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "tsx scripts/smoke.ts",
+    "cenas": "tsx scripts/cenas-baixar.ts",
     "doctor": "tsx --env-file-if-exists=.env.local scripts/scene-doctor.ts",
     "search:report": "tsx scripts/search-report.ts",
     "psd:triage": "tsx --env-file-if-exists=.env.local scripts/psd-triage.ts",
