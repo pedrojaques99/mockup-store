@@ -97,6 +97,9 @@ const REVEAL_CONTROL =
  *  `""` — a tradução vive só na borda do componente. */
 const ALL = "__all";
 
+/** Face que troca o cenário, não a peça. Continua editável, só não recebe a arte sozinha. */
+const BACKGROUND_FACE = /\b(bg|background|fundo|textur\w*)\b/i;
+
 /** Espaço entre cards do grid, em px. Precisa ser um número porque o masonry usa o
  *  mesmo valor para o gap das colunas e para a conta de quantas colunas cabem —
  *  apertar o gap também faz caber mais uma coluna na mesma largura. */
@@ -1674,7 +1677,11 @@ export default function Home() {
   // useCallback (não função solta): precisa de identidade ESTÁVEL — é passada
   // direto como prop `onSelect` pro MockupCard memoizado (React.memo só evita
   // re-render se a prop-função não mudar a cada render do pai).
+  /** Card aberto agora, para descartar resposta assíncrona que pertence a outro. */
+  const selectedIdRef = useRef<string | null>(null);
+
   const selectRef = useCallback((ref: Reference, abrirPainel = true) => {
+    selectedIdRef.current = ref.id;
     // Sinal de relevância: o resultado aberto A PARTIR de uma busca reordena o ranking
     // da próxima vez (`search-telemetry`, mesmo princípio do `engine-feedback` que já
     // aprende com cada publish). Lido de um ref pra não quebrar a identidade estável
@@ -1718,7 +1725,7 @@ export default function Home() {
       fetch(`/api/psd-info?name=${encodeURIComponent(psdName)}`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
-          if (!d) return;
+          if (!d || selectedIdRef.current !== ref.id) return;
           setPsdInfo(d);
           const sos = d.smartObjects ?? [];
           if (sos.length === 1) {
@@ -1727,6 +1734,13 @@ export default function Home() {
             const TARGET = /double\.click|your\.design|your\.image|place\.here|smart\.object|artwork|design\.here|edite|edit.*aqui|\(edite\)|\(editar\)|\[edit|here|aqui|arte\b|art\b|\(!?\)/i;
             const match = sos.find((s: { name: string; path: string }) => TARGET.test(s.name) || TARGET.test(s.path));
             if (match) setSelectedSo(match.path || match.name);
+          }
+          // Em parte dos PSDs a primeira face é o FUNDO da cena ("Change BG > Texture"):
+          // sem isto a arte ia para a parede e a peça saía em branco no PNG.
+          const face = (d.faces ?? []).findIndex((f: Face) => !BACKGROUND_FACE.test(`${f.smartObject} ${f.name}`));
+          if (face > 0) {
+            setActiveSlot(face);
+            setArtSlots((s): Record<number, ArtSlot> => (s[0] && !s[face] ? { [face]: s[0] } : s));
           }
         })
         .catch(() => {});
@@ -2289,8 +2303,14 @@ export default function Home() {
 
       if (completedJobId) {
         const url = `/api/render?jobId=${completedJobId}`;
-        setRenderResult(url);
-        setIsPreviewResult(false);
+        // Trocar de card no meio pintava este PNG no mockup novo, e ele era baixado com o
+        // nome do outro. Fora de vista, avisa e fica na sessão.
+        if (selectedIdRef.current === selected.id) {
+          setRenderResult(url);
+          setIsPreviewResult(false);
+        } else {
+          toast.success(`PNG de ${selected.name} pronto`, { description: "Está em Sessão, no topo da tela." });
+        }
         // Só o render FINAL entra na sessão. Antes o cache guardava preview e
         // final com a mesma cara, então "Baixar todos" misturava JPEG de prévia
         // com PNG de entrega e ninguém via a diferença até abrir os arquivos.
@@ -2706,7 +2726,7 @@ export default function Home() {
           <Link
             href="/cenas-3d"
             title="Cenas 3D prontas para receber arte"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors border border-neutral-800 hover:border-neutral-600 shrink-0"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors border border-neutral-800 hover:border-neutral-600 shrink-0"
           >
             <Rotate3d className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden lg:inline">Cenas 3D</span>

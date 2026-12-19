@@ -33,6 +33,8 @@ async function main() {
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1024, height: 768, hasTouch: true, isMobile: false });
+    // Na primeira visita o "Como usar" abre sozinho e prende o foco: o portão media o tour.
+    await page.evaluateOnNewDocument(() => localStorage.setItem("boxy.como-usar.v1", "1"));
     await page.goto(BASE, { waitUntil: "networkidle2", timeout: 90_000 });
     await page.waitForSelector('[role="button"]', { timeout: 60_000 });
 

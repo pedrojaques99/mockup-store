@@ -15,10 +15,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid id" }, { status: 400 });
   }
 
-  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
-    return NextResponse.json({ error: "No vision LLM key — set OPENAI_API_KEY or GEMINI_API_KEY in .env.local" }, { status: 500 });
-  }
-
   // Prefer permanent data dir (published scenes) over temp
   const dataScene = join(DATA_DIR, id);
   const dir = existsSync(dataScene) ? dataScene : join(TMP_DIR, id);
@@ -34,6 +30,11 @@ export async function POST(req: NextRequest) {
   if (!force && existsSync(analysisPath)) {
     const cached = JSON.parse(await readFile(analysisPath, "utf-8"));
     return NextResponse.json({ ...cached, cached: true });
+  }
+
+  // Só depois do cache: cena já analisada abre sem chave nenhuma, porque nada será pago.
+  if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
+    return NextResponse.json({ error: "Detectar a superfície de uma foto nova pede uma chave de visão. Cadastre OpenAI ou Gemini em Configurações, aba Chaves." }, { status: 500 });
   }
 
   const { ext, width, height } = JSON.parse(await readFile(metaPath, "utf-8"));

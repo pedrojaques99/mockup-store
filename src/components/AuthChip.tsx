@@ -46,7 +46,7 @@ export function AuthChip({ compact }: { compact?: boolean } = {}) {
       <a href={`/api/auth/visant/login?returnTo=${encodeURIComponent(returnTo)}`}
         title="Entrar com a sua conta Visant"
         className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-[11px] font-medium transition-colors">
-        <LogIn size={12} /> {compact ? "" : "Entrar"} com Visant
+        <LogIn size={12} /> <span className="whitespace-nowrap">{!compact && <span className="hidden sm:inline">Entrar com </span>}Visant</span>
       </a>
     );
   }
