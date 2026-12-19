@@ -33,10 +33,11 @@
     "**/*.ts",
     "**/*.tsx",
     ".next-prod/types/**/*.ts",
+    ".next-shipgate/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-shipgate/types/**/*.ts"
+    ".next-ship/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

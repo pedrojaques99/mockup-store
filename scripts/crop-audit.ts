@@ -10,6 +10,9 @@
  * Flags:
  *   --layouts <dir>   mesma pasta passada ao batch (define o pool de aspects)
  *   --out <dir>       pasta do lote (lê o _summary.json de lá)
+ *   --max-crop <f>    MESMO valor passado ao batch. Sem isto o audit simula o
+ *                     rodízio SEM tolerância — uma escolha que o batch não fez —
+ *                     e acusa "ESTOUROU A ARTE" em mockup que saiu perfeito.
  *   --warn <f>        limiar de "leve" (default 0.07)
  *   --fail <f>        limiar de "corte pesado" (default 0.15)
  *
@@ -29,6 +32,8 @@ const layoutsDir = flag("layouts") || die("--layouts <dir> obrigatório");
 const outDir = flag("out") || die("--out <dir> obrigatório");
 const warnAt = parseFloat(flag("warn", "0.07")!);
 const failAt = parseFloat(flag("fail", "0.15")!);
+/** Espelha o `--max-crop` do batch: fallback global quando não há sidecar. */
+const maxCrop = parseFloat(flag("max-crop", "0")!);
 
 /**
  * Tolerância POR ARTE do sidecar (`_layouts-meta.json`). Sem ela o audit julga
@@ -74,7 +79,9 @@ async function main() {
   // Espelha o pickArt do batch: com sidecar, o rodízio respeita a tolerância
   // por arte. Sem isso o audit simula uma escolha que o batch não fez.
   const safeCrops = loadSafeCrops(layoutsDir);
-  const tolOf = (name: string) => safeCrops.get(name);
+  // Idêntico ao batch (`safeCrops.get(name) ?? maxCrop`): sem o fallback global
+  // o audit ignorava o --max-crop do lote e reportava corte que não aconteceu.
+  const tolOf = (name: string) => safeCrops.get(name) ?? (maxCrop > 0 ? maxCrop : undefined);
   const artFits = (a: { name: string; aspect: number }, faceAspect: number) => {
     const tol = tolOf(a.name);
     return tol === undefined || tol <= 0 ? true : cropOf(a.aspect, faceAspect) <= tol;
@@ -82,7 +89,7 @@ async function main() {
 
   const pickArt = (faceAspect: number, variant = 0) => {
     const sorted = [...artPool].sort((a, b) => Math.abs(Math.log(a.aspect / faceAspect)) - Math.abs(Math.log(b.aspect / faceAspect)));
-    const within = safeCrops.size ? sorted.filter((a) => artFits(a, faceAspect)) : sorted;
+    const within = safeCrops.size || maxCrop > 0 ? sorted.filter((a) => artFits(a, faceAspect)) : sorted;
     const pool = within.length ? within : sorted;
     const top = pool.slice(0, Math.min(3, pool.length));
     return top[variant % top.length];
