@@ -298,7 +298,7 @@ export default function ArtFramePanel({
              *
              * A ampliação fica SEMPRE visível e só muda de cor. Aviso que aparece e some
              * ensina a não ler a linha; termo permanente que às vezes acende é régua. */
-            <p className={`${dimsSize} text-zinc-500 truncate inline-flex items-center gap-1`}>
+            <p className={`${dimsSize} text-zinc-500 flex flex-wrap items-center gap-x-1`}>
               <span>{artDims.width}×{artDims.height}px</span>
               {soWidth && soHeight && (
                 <>

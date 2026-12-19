@@ -142,7 +142,10 @@ function MockupCardImpl({
   renderedUrl?: string;
   enterDelay: number;
 }) {
-  const hasImage = !!mockup.referenceImageUrl;
+  // Miniatura que o servidor não entrega (pasta do Drive fora do ar, 404) cai no mesmo
+  // "Sem prévia" de quem nunca teve uma, em vez do ícone quebrado do navegador.
+  const [imageFailed, setImageFailed] = useState(false);
+  const hasImage = !!mockup.referenceImageUrl && !imageFailed;
 
   // O card enquadrava TODA thumbnail em 4/3 com `object-cover`: um outdoor 16:9 e
   // um pôster 2:3 chegavam ao olho recortados, e a escolha do mockup — a decisão
@@ -165,6 +168,7 @@ function MockupCardImpl({
     <div
       role="button"
       tabIndex={0}
+      data-ref-id={mockup.id}
       onClick={() => onSelect(mockup)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -190,6 +194,7 @@ function MockupCardImpl({
             className="object-cover"
             sizes={`${thumbSize * 1.5}px`}
             loading="lazy"
+            onError={() => setImageFailed(true)}
             onLoad={(e) => {
               const img = e.currentTarget;
               if (!img.naturalWidth || !img.naturalHeight) return;
@@ -295,7 +300,9 @@ function MockupCardImpl({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    fetch("/api/open-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: mockup.psdPath }) });
+                    fetch("/api/open-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: mockup.psdPath }) })
+                      .then((r) => { if (!r.ok) toast.error("Não foi possível abrir a pasta."); })
+                      .catch(() => toast.error("Não foi possível abrir a pasta."));
                   }}
                   title="Mostrar na pasta"
                   aria-label="Mostrar na pasta"
@@ -590,6 +597,7 @@ export default function Home() {
   const [gridRef, gridCols] = useContainerColumns(thumbSize, GRID_GAP);
   const leftPanelRef = usePanelRef();
   const rightPanelRef = usePanelRef();
+  const [leftOpen, setLeftOpen] = useState(true);
 
   /**
    * Sidebar recolhida em viewport estreito.
@@ -902,7 +910,15 @@ export default function Home() {
       return next;
     });
 
-  const pendingRenderRef = useRef<Reference | null>(null);
+  /** Qual mockup está na tela AGORA: resposta que chega atrasada confere aqui antes de pintar. */
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selected?.id ?? null;
+  /** Leitura das faces do PSD: sem isto o painel ficava vazio, esperando ou quebrado, com a mesma cara. */
+  const [psdInfoStatus, setPsdInfoStatus] = useState<"idle" | "loading" | "error">("idle");
+  /** Trava síncrona do render final: `rendering` só vira no próximo desenho, tarde para um duplo clique. */
+  const finalRenderLock = useRef(false);
+  /** A arte mudou enquanto um render rodava: a prévia fica devendo e sai quando ele acabar. */
+  const previewOwed = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -932,7 +948,9 @@ export default function Home() {
 
   const fetchPage = useCallback(
     async (pageNum: number, append: boolean) => {
-      if (loading) return;
+      // Só a paginação espera a vez. Filtro novo ABORTA o pedido em curso: com o `return`
+      // valendo para os dois, filtrar durante o carregamento descartava o filtro em silêncio.
+      if (loading && append) return;
       setLoading(true);
       setFetchError(null);
 
@@ -995,8 +1013,11 @@ export default function Home() {
         setHasMore(false);
         if (!append) { setTotal(0); setTotalDistinct(0); }
       } finally {
-        setLoading(false);
-        setInitialLoad(false);
+        // Pedido abortado por outro mais novo não apaga o "carregando" do que está valendo.
+        if (abortRef.current === controller) {
+          setLoading(false);
+          setInitialLoad(false);
+        }
       }
     },
     [search, studio, aspect, activeTags, tagMode, sort, shuffleSeed, brandId, loading]
@@ -1009,7 +1030,8 @@ export default function Home() {
   const [urlReady, setUrlReady] = useState(false);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    const q = p.get("q") ?? "";
+    // O campo é não controlado: o que foi digitado antes da hidratação já está nele.
+    const q = p.get("q") || searchInputRef.current?.value.trim() || "";
     if (q) setSearch(q);
     if (p.get("studio")) setStudio(p.get("studio")!);
     const a = p.get("aspect");
@@ -1033,7 +1055,8 @@ export default function Home() {
       p.set("tags", activeTags.join(","));
       if (tagMode === "AND") p.set("tagMode", "AND");
     }
-    if (sort !== "popular") p.set("sort", sort);
+    // O padrão da tela é "shuffle"; omitir "popular" fazia o F5 voltar para Descobrir.
+    if (sort !== "shuffle") p.set("sort", sort);
     const qs = p.toString();
     // replaceState (não push): digitar na busca não pode encher o histórico de
     // entradas — o "voltar" tem que sair da página, não desfazer letra por letra.
@@ -1050,22 +1073,29 @@ export default function Home() {
     // mesmo grid, e manter o chip aceso enquanto a lista já é outra seria a UI
     // dizendo que está filtrando por algo que não está mais valendo.
     setImageSearch(null);
+    setSimilarTo(null);
     fetchPage(1, false);
     // Trocar de marca refaz o grid SÓ no modo Descobrir — é lá que a marca enviesa a
     // ordem. Nos outros modos a resposta seria idêntica, e refazer seria fetch à toa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlReady, search, studio, aspect, activeTags, tagMode, sort, sort === "shuffle" ? brandId : ""]);
 
-  useEffect(() => {
-    // Estúdios e aspectos saem do MESMO catálogo do grid — o dropdown não pode prometer
-    // um estúdio que a listagem não entrega.
+  // Estúdios e aspectos saem do MESMO catálogo do grid — o dropdown não pode prometer
+  // um estúdio que a listagem não entrega. Refeito no "Tentar de novo": se a API caiu na
+  // abertura, o grid voltava e a barra lateral seguia vazia até o F5.
+  const loadFacets = useCallback(() => {
     fetch("/api/references/facets?has_psd=true")
-      .then((r) => r.json())
-      .then((f) => { setStudios(f.studios ?? []); setAspects(f.aspects ?? []); })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((f) => { if (f) { setStudios(f.studios ?? []); setAspects(f.aspects ?? []); } })
       .catch(() => {});
     fetch("/api/references/tags")
-      .then((r) => r.json())
-      .then(setAllTags);
+      .then((r) => (r.ok ? r.json() : null))
+      .then((t) => { if (t) setAllTags(t); })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadFacets();
     // Checa conexão com a Visant; se conectado, carrega as marcas
     fetch("/api/auth/visant")
       .then((r) => r.json())
@@ -1387,8 +1417,11 @@ export default function Home() {
   }, [collections, brands, brandId]);
 
   /** Cria (avulsa, sem exigir marca) ou renomeia — o mesmo diálogo, um caminho de escrita. */
+  const savingName = useRef(false);
   const submitCollectionName = useCallback(async () => {
-    if (!nameDialog) return;
+    // Enter duas vezes criava duas coleções: o estado só muda depois da resposta.
+    if (!nameDialog || savingName.current) return;
+    savingName.current = true;
     const name = nameDialog.value.trim();
     try {
       if (nameDialog.mode === "create") {
@@ -1416,6 +1449,8 @@ export default function Home() {
       await loadCollections();
     } catch (err) {
       toast.error(`Não deu para salvar o nome: ${String((err as Error).message || err)}`);
+    } finally {
+      savingName.current = false;
     }
   }, [nameDialog, collectionKey, loadCollections]);
 
@@ -1459,12 +1494,14 @@ export default function Home() {
   const loadAssetAsArt = useCallback(async (asset: Asset) => {
     try {
       const res = await fetch(asset.url);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       const ext = blob.type.includes("svg") ? "svg" : blob.type.split("/")[1] || "png";
       handleArtSelect(new File([blob], `${asset.label}.${ext}`, { type: blob.type }));
       setShowLibrary(false);
-    } catch {}
+    } catch (err) {
+      toast.error("Não deu para carregar este arquivo da marca", { description: String((err as Error)?.message ?? err) });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1580,8 +1617,13 @@ export default function Home() {
   }, [refs.length, tail.length, loading, tailLoading, hasMore, tailDone, tailError, view, maybeLoadMore]);
 
   // Keyboard shortcuts
+  const visibleRefs = useRef<Reference[]>([]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Diálogo, lista ou popover aberto é dono do teclado. Sem isto o Esc que fechava o
+      // diálogo fechava também o painel atrás, e a seta trocava o mockup por baixo dele.
+      if (e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="listbox"][data-state="open"]')) return;
       const el = e.target as HTMLElement | null;
       const typing =
         !!el &&
@@ -1631,8 +1673,9 @@ export default function Home() {
       // teclado tem um alvo só, e não um para navegar e outro para agir.
       if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && selected) {
         if (e.key === "b" || e.key === "B") {
-          if (!brandId) {
-            toast("Selecione uma marca para usar a coleção");
+          // A coleção avulsa não tem marca: quem manda é haver coleção de destino.
+          if (!collectionKey) {
+            toast("Escolha uma marca ou crie uma coleção para guardar");
           } else {
             e.preventDefault();
             void toggleCollectionRef.current?.(selected);
@@ -1650,18 +1693,28 @@ export default function Home() {
       // deveria mover o cursor no campo troca o mockup selecionado) e não com
       // modificador (⌥→ é "pular palavra" do sistema, não "próximo card").
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      // A lista que está NA TELA (coleção, sem ocultos, sem duplicados), não a crua: com
+      // `refs` a seta parava em cards invisíveis e não andava dentro da coleção.
+      const refs = visibleRefs.current;
       if (!selected || !refs.length) return;
       const idx = refs.findIndex((r) => r.id === selected.id);
       if (idx === -1) return;
+      // A seleção andava e a tela ficava: em quatro setas o card já estava fora de vista.
+      const ir = (alvo: Reference) => {
+        selectRef(alvo);
+        requestAnimationFrame(() =>
+          document.querySelector(`[data-ref-id="${CSS.escape(alvo.id)}"]`)?.scrollIntoView({ block: "nearest" })
+        );
+      };
 
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();
         const next = refs[idx + 1];
-        if (next) selectRef(next);
+        if (next) ir(next);
       } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
         e.preventDefault();
         const prev = refs[idx - 1];
-        if (prev) selectRef(prev);
+        if (prev) ir(prev);
       }
     };
     window.addEventListener("keydown", handler);
@@ -1672,15 +1725,50 @@ export default function Home() {
        aberto na tela. O `eslint-disable` abaixo é o que deixa esse tipo de erro
        entrar calado — toda variável nova usada aqui dentro entra nesta lista à mão. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, refs, fullscreen, view, collectionRefs, brandId, applyOrder, cropOpen]);
+  }, [selected, fullscreen, view, collectionRefs, collectionKey, applyOrder, cropOpen]);
 
   // useCallback (não função solta): precisa de identidade ESTÁVEL — é passada
   // direto como prop `onSelect` pro MockupCard memoizado (React.memo só evita
   // re-render se a prop-função não mudar a cada render do pai).
-  /** Card aberto agora, para descartar resposta assíncrona que pertence a outro. */
-  const selectedIdRef = useRef<string | null>(null);
+  const loadPsdInfo = useCallback((ref: Reference) => {
+    if (!ref.psdPath) { setPsdInfoStatus("idle"); return; }
+    // Regex para pegar o nome do arquivo independente de ser / ou \
+    const psdName = ref.psdPath.split(/[/\\]/).pop()?.replace(/\.psd$/i, "") || "";
+    setPsdInfoStatus("loading");
+    fetch(`/api/psd-info?name=${encodeURIComponent(psdName)}`)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d) => {
+        // Resposta de um card que já não é o selecionado: as faces são de outro PSD.
+        if (selectedIdRef.current !== ref.id) return;
+        setPsdInfo(d);
+        setPsdInfoStatus("idle");
+        const sos = d.smartObjects ?? [];
+        if (sos.length === 1) {
+          setSelectedSo(sos[0].path || sos[0].name);
+        } else if (sos.length > 1) {
+          const TARGET = /double.click|your.design|your.image|place.here|smart.object|artwork|design.here|edite|edit.*aqui|\(edite\)|\(editar\)|\[edit|here|aqui|arte\b|art\b|\(!?\)/i;
+          const match = sos.find((s: { name: string; path: string }) => TARGET.test(s.name) || TARGET.test(s.path));
+          if (match) setSelectedSo(match.path || match.name);
+        }
+        // Em 307 dos 1.103 PSDs com mais de uma face a primeira é o FUNDO da cena ("Change BG >
+        // Texture"): sem isto a arte ia para a parede e o cartão saía em branco no PNG.
+        const face = (d.faces ?? []).findIndex((f: Face) => !BACKGROUND_FACE.test(`${f.smartObject} ${f.name}`));
+        if (face > 0) {
+          setActiveSlot(face);
+          setArtSlots((s): Record<number, ArtSlot> => (s[0] && !s[face] ? { [face]: s[0] } : s));
+        }
+      })
+      .catch(() => { if (selectedIdRef.current === ref.id) setPsdInfoStatus("error"); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selectRef = useCallback((ref: Reference, abrirPainel = true) => {
+    // Clicar no card que já está aberto não é recomeçar: zerava recorte, cores e as
+    // artes das outras faces, e jogava fora o PNG pronto.
+    if (selectedIdRef.current === ref.id) {
+      if (abrirPainel) setPanelOpen(true);
+      return;
+    }
     selectedIdRef.current = ref.id;
     // Sinal de relevância: o resultado aberto A PARTIR de uma busca reordena o ranking
     // da próxima vez (`search-telemetry`, mesmo princípio do `engine-feedback` que já
@@ -1715,37 +1803,15 @@ export default function Home() {
     setColorOverrides({});
     // Faces mudam por mockup: mantém a arte do slot 0 (recorte resetado,
     // o aspect do SO muda), descarta os slots extras
+    // A arte que segue é a que estava em uso (a face ativa pode não ser a 0).
+    const slotEmUso = activeSlotRef.current;
     setActiveSlot(0);
-    setArtSlots((s): Record<number, ArtSlot> =>
-      s[0] ? { 0: { ...s[0], frame: { ...s[0].frame, cropPixels: undefined } } } : {}
-    );
-    if (ref.psdPath) {
-      // Regex para pegar o nome do arquivo independente de ser / ou \
-      const psdName = ref.psdPath.split(/[/\\]/).pop()?.replace(/\.psd$/i, "") || "";
-      fetch(`/api/psd-info?name=${encodeURIComponent(psdName)}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((d) => {
-          if (!d || selectedIdRef.current !== ref.id) return;
-          setPsdInfo(d);
-          const sos = d.smartObjects ?? [];
-          if (sos.length === 1) {
-            setSelectedSo(sos[0].path || sos[0].name);
-          } else if (sos.length > 1) {
-            const TARGET = /double\.click|your\.design|your\.image|place\.here|smart\.object|artwork|design\.here|edite|edit.*aqui|\(edite\)|\(editar\)|\[edit|here|aqui|arte\b|art\b|\(!?\)/i;
-            const match = sos.find((s: { name: string; path: string }) => TARGET.test(s.name) || TARGET.test(s.path));
-            if (match) setSelectedSo(match.path || match.name);
-          }
-          // Em parte dos PSDs a primeira face é o FUNDO da cena ("Change BG > Texture"):
-          // sem isto a arte ia para a parede e a peça saía em branco no PNG.
-          const face = (d.faces ?? []).findIndex((f: Face) => !BACKGROUND_FACE.test(`${f.smartObject} ${f.name}`));
-          if (face > 0) {
-            setActiveSlot(face);
-            setArtSlots((s): Record<number, ArtSlot> => (s[0] && !s[face] ? { [face]: s[0] } : s));
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
+    setArtSlots((s): Record<number, ArtSlot> => {
+      const arte = s[slotEmUso] ?? Object.values(s).find((x) => x?.preview);
+      return arte ? { 0: { ...arte, frame: { ...arte.frame, cropPixels: undefined } } } : {};
+    });
+    loadPsdInfo(ref);
+  }, [loadPsdInfo]);
 
   // Idem selectRef: identidade estável pra virar prop `onApply` do MockupCard
   // memoizado sem criar uma closure nova por card a cada render do grid.
@@ -1753,8 +1819,9 @@ export default function Home() {
     (ref: Reference) => {
       // `false`: Aplicar renderiza e atualiza a prévia NO CARD (`renderedUrl`);
       // não é o gesto de "abrir o editor", então o painel direito não acende.
+      // A prévia sai da própria troca de mockup (efeito de auto-prévia); pedir outra
+      // aqui compunha o mesmo PSD duas vezes.
       selectRef(ref, false);
-      pendingRenderRef.current = ref;
     },
     [selectRef]
   );
@@ -1963,12 +2030,17 @@ export default function Home() {
       return;
     }
     const idx = slotIdx ?? activeSlotRef.current;
-    setRenderResult(null);
     const reader = new FileReader();
+    const ilegivel = () => toast.error("Não deu para abrir esta imagem", {
+      description: `${file.name}: o arquivo está corrompido ou num formato que o navegador não lê.`,
+    });
+    reader.onerror = ilegivel;
     reader.onload = () => {
       const url = reader.result as string;
       const img = new window.Image();
+      img.onerror = ilegivel;
       img.onload = () => {
+        setRenderResult(null);
         // Enquadramento decidido na entrada, não deixado no default.
         //
         // A regra do projeto (AGENTS.md: *layout = cover; logo = contain + fundo
@@ -2151,6 +2223,8 @@ export default function Home() {
         if (e.data.id !== reqId) return;
         if (e.data.error) {
           cleanup(e.data.error);
+        } else if (selectedIdRef.current !== sel.id) {
+          cleanup(); // o usuário já está em outro mockup: esta prévia não é dele
         } else if (e.data.blob) {
           if (previewBlobUrl.current) URL.revokeObjectURL(previewBlobUrl.current);
           const url = URL.createObjectURL(e.data.blob);
@@ -2213,6 +2287,9 @@ export default function Home() {
     if (preview) {
       return handlePreviewWorker(selected, arts);
     }
+
+    if (finalRenderLock.current) return;
+    finalRenderLock.current = true;
 
     // Render final é o sinal MAIS FORTE de "este mockup serve" — muito acima de
     // abrir o card. Como o contador é incremental, renderizar simplesmente conta
@@ -2277,6 +2354,7 @@ export default function Home() {
 
       let buffer = "";
       let completedJobId = "";
+      let serverError = "";
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -2290,12 +2368,13 @@ export default function Home() {
           try {
             const event = JSON.parse(line.slice(6));
             if (event.step === "complete") {
-              setRenderTime(event.durationMs);
+              if (selectedIdRef.current === selected.id) setRenderTime(event.durationMs);
               completedJobId = event.jobId;
               setRenderLogs((prev) => [...prev, { step: "complete", detail: `done in ${event.durationMs}ms` }]);
             } else if (event.step) {
               setRenderLogs((prev) => [...prev, { step: event.step, detail: event.detail }]);
-              if (event.step !== "error") setCurrentStep(STEP_LABELS[event.step] || event.step);
+              if (event.step === "error") serverError = event.detail || "";
+              else setCurrentStep(STEP_LABELS[event.step] || event.step);
             }
           } catch {}
         }
@@ -2303,8 +2382,8 @@ export default function Home() {
 
       if (completedJobId) {
         const url = `/api/render?jobId=${completedJobId}`;
-        // Trocar de card no meio pintava este PNG no mockup novo, e ele era baixado com o
-        // nome do outro. Fora de vista, avisa e fica na sessão.
+        // Trocar de card no meio pintava este PNG no mockup novo, e o "Baixar PNG" saía
+        // com o nome do outro. Fora de vista, ele avisa e fica na sessão.
         if (selectedIdRef.current === selected.id) {
           setRenderResult(url);
           setIsPreviewResult(false);
@@ -2320,28 +2399,24 @@ export default function Home() {
         // morreu depois do 200, rede caiu no meio. O `finally` desliga o `rendering` e a
         // tela volta EXATAMENTE ao estado anterior — sem resultado, sem erro, sem toast.
         // Quem esperou 40s não conseguia distinguir isso de ter clicado errado.
-        const detail = "O render terminou sem produzir arquivo. O render-server pode ter caído no meio.";
-        setRenderLogs((prev) => [...prev, { step: "error", detail }]);
+        const detail = /ECONNREFUSED/.test(serverError)
+          ? "O servidor de render está fora do ar. Suba com `npm run render` e gere de novo."
+          : serverError || "O render terminou sem produzir arquivo. O render-server pode ter caído no meio.";
+        // O motivo que veio do servidor já está no log; aqui ele é traduzido, não repetido.
+        setRenderLogs((prev) => [...prev.filter((l) => l.step !== "error"), { step: "error", detail }]);
         toast.error("O render falhou", { description: detail });
       }
     } catch (err) {
       setRenderLogs((prev) => [...prev, { step: "error", detail: String(err) }]);
       toast.error("O render falhou", { description: String((err as Error)?.message ?? err) });
     } finally {
+      finalRenderLock.current = false;
       if (renderTimerRef.current) clearInterval(renderTimerRef.current);
       setRendering(false);
       setRenderingRefId(null);
       setCurrentStep(null);
     }
   };
-
-  useEffect(() => {
-    if (pendingRenderRef.current && selected?.id === pendingRenderRef.current.id && anyArt && !rendering) {
-      pendingRenderRef.current = null;
-      handleRender(true); // hover-apply gera preview rápido; o render final é manual
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, anyArt, rendering]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -2423,8 +2498,14 @@ export default function Home() {
 
   /** "Restaurar ocultos" — devolve tudo ao grid de uma vez. */
   const restoreAllHidden = useCallback(() => {
-    void persistHidden([...hiddenIds], false);
+    const ids = [...hiddenIds];
+    void persistHidden(ids, false);
     setHiddenList([]);
+    // Um clique devolvia meses de limpeza ao grid sem caminho de volta.
+    toast(`${ids.length} mockups de volta ao grid`, {
+      duration: 10000,
+      action: { label: "Desfazer", onClick: () => void persistHidden(ids, true) },
+    });
   }, [hiddenIds, persistHidden]);
 
   /**
@@ -2507,9 +2588,12 @@ export default function Home() {
     setStudio("");
     setAspect("");
     setActiveTags([]);
-    setImageSearch(null);
+    // Com "parecidos" sozinho na tela nenhum filtro muda, então o efeito do grid não
+    // dispararia: quem devolve o catálogo é a própria saída da busca.
+    if (similarTo) clearSimilar();
+    else if (imageSearch) clearImageSearch();
     if (searchInputRef.current) searchInputRef.current.value = "";
-  }, []);
+  }, [similarTo, imageSearch, clearSimilar, clearImageSearch]);
 
   // Grid: tira ocultados manualmente, depois colapsa duplicados.
   //
@@ -2530,6 +2614,8 @@ export default function Home() {
     const visible = hiddenIds.size ? tail.filter((r) => !hiddenIds.has(r.id)) : tail;
     return hideDuplicates ? dedupeRefs(visible).kept : visible;
   }, [tail, hiddenIds, hideDuplicates]);
+
+  visibleRefs.current = view === "collection" ? displayRefs : [...displayRefs, ...displayTail];
 
   // Toast de desfazer some sozinho depois de alguns segundos.
   useEffect(() => {
@@ -2567,13 +2653,10 @@ export default function Home() {
       );
       // Facetas saem do MESMO catálogo do grid — recarrega as duas ou o dropdown
       // passa a prometer estúdio que a listagem ainda não conhece.
-      fetch("/api/references/facets?has_psd=true")
-        .then((r) => r.json())
-        .then((f) => { setStudios(f.studios ?? []); setAspects(f.aspects ?? []); })
-        .catch(() => {});
+      loadFacets();
       fetchPage(1, false);
     },
-    [fetchPage],
+    [fetchPage, loadFacets],
   );
 
   const activeSoName = selectedSo || selected?.smartObjectName || "";
@@ -2657,14 +2740,26 @@ export default function Home() {
    * cada cliquezinho. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (renderDisabled || !artPreview) return;
+    // Antes das faces chegarem o destino é chute: a prévia saía numa superfície e o PNG
+    // final em outra. `psdInfoStatus` nas dependências dispara assim que ele é conhecido.
+    if (!artPreview || psdInfoStatus === "loading") return;
+    if (rendering) { previewOwed.current = true; return; }
+    if (renderDisabled) return;
     if (autoPreviewTimer.current) clearTimeout(autoPreviewTimer.current);
     autoPreviewTimer.current = setTimeout(() => { handleRender(true); }, 250);
     return () => { if (autoPreviewTimer.current) clearTimeout(autoPreviewTimer.current); };
     // `artPreview` entra aqui de propósito: soltar/colar uma arte nova é o
     // mesmo gesto que ajustar o recorte — os dois só terminam de decidir o
     // enquadramento depois, e os dois merecem a prévia sozinha, sem clique.
-  }, [frame.cropPixels, frame.mode, cropOpen, artPreview, colorOverrides]);
+  }, [frame.cropPixels, frame.mode, frame.bg, cropOpen, artPreview, colorOverrides, psdInfoStatus]);
+
+  // Ajuste feito DURANTE um render era descartado, e a tela ficava mostrando a versão velha.
+  useEffect(() => {
+    if (rendering || !previewOwed.current) return;
+    previewOwed.current = false;
+    if (!renderDisabled && artPreview) handleRender(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rendering]);
 
   /**
    * O recorte é um modo, e todo modo precisa de saída garantida.
@@ -2682,6 +2777,13 @@ export default function Home() {
   useEffect(() => {
     setCropOpen(false);
   }, [artPreview, activeSlot]);
+
+  // Montar o painel direito refaz o layout e reabria a barra lateral numa tela onde os
+  // dois não cabem.
+  const rightOpen = Boolean(selected) && panelOpen;
+  useEffect(() => {
+    if (rightOpen && window.innerWidth < 1024) leftPanelRef.current?.collapse();
+  }, [rightOpen, leftPanelRef]);
 
   const toggleLayer = (name: string) => {
     setHiddenLayers((prev) => {
@@ -2703,7 +2805,8 @@ export default function Home() {
               if (panel) panel.isCollapsed() ? panel.expand() : panel.collapse();
             }}
             className="p-2 rounded-lg hover:bg-white/5 text-neutral-400 hover:text-white transition-ui press"
-            title="Toggle Sidebar"
+            title="Alternar barra lateral"
+            aria-label="Alternar barra lateral"
           >
             <PanelLeft className="w-5 h-5" />
           </button>
@@ -2717,7 +2820,8 @@ export default function Home() {
           <Link
             href="/photo-mockup"
             title="Scene Maker"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors border border-neutral-800 hover:border-neutral-600 shrink-0"
+            // O editor de cena não cabe no celular; ali o lugar é do campo de busca.
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors border border-neutral-800 hover:border-neutral-600 shrink-0"
           >
             <Camera className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden lg:inline">Scene Maker</span>
@@ -2732,7 +2836,7 @@ export default function Home() {
             <span className="hidden lg:inline">Cenas 3D</span>
           </Link>
 
-          <ComoUsar />
+          <div className="hidden sm:block"><ComoUsar /></div>
 
           {/* O header não cabia numa janela estreita: a raiz é `overflow-hidden`,
               então nada rolava — o campo de busca simplesmente saía da tela e
@@ -2758,7 +2862,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 max-w-xl px-2 lg:px-8">
+        <div className="flex-1 min-w-0 max-w-xl sm:px-2 lg:px-8">
           {imageSearch ? (
             // O chip SUBSTITUI o campo: com um ranking por imagem no grid, um
             // campo de texto vazio ao lado convidaria a digitar e derrubar o
@@ -2847,7 +2951,7 @@ export default function Home() {
               title="Renders desta sessão"
             >
               <Download className="w-3.5 h-3.5" />
-              Session ({Object.keys(renderCache).length})
+              Sessão ({Object.keys(renderCache).length})
             </button>
           )}
 
@@ -2993,7 +3097,9 @@ export default function Home() {
           maxSize="28%"
           collapsible={true}
           collapsedSize="0%"
-          className="flex flex-col bg-neutral-950 border-r border-neutral-900/50 overflow-hidden"
+          onResize={(size) => setLeftOpen(size.inPixels > 0)}
+          // No celular 20% da tela são 78px: aberta, ela vira gaveta por cima do grid.
+          className={`flex flex-col bg-neutral-950 border-r border-neutral-900/50 overflow-hidden ${leftOpen ? "max-sm:fixed max-sm:top-14 max-sm:bottom-0 max-sm:left-0 max-sm:z-40 max-sm:w-[82vw]" : ""}`}
         >
           <div className="p-4 pb-2 shrink-0">
             {visantConnected === false && (
@@ -3318,8 +3424,7 @@ export default function Home() {
                         onSelect={() => selectRef(s.ref)}
                         onApply={async () => {
                           selectRef(s.ref, false);
-                          const ok = anyArt || (await loadBrandLogoAsArt());
-                          if (ok) pendingRenderRef.current = s.ref;
+                          if (!anyArt && !(await loadBrandLogoAsArt())) toast.error("Não deu para carregar o logo desta marca");
                         }}
                       />
                     ))}
@@ -3418,7 +3523,11 @@ export default function Home() {
                         marcador do card — apagá-la por engano tiraria o chão do grid. */}
                     {collectionKey.startsWith("col_") && (
                       <button
-                        onClick={() => void removeCollection()}
+                        // Curadoria não volta: a API apaga de vez, então o clique pergunta antes.
+                        onClick={() => toast(`Apagar a coleção "${collectionLabel}"?`, {
+                          description: `${collectionIds.size} mockups guardados. Os arquivos continuam no acervo.`,
+                          action: { label: "Apagar", onClick: () => void removeCollection() },
+                        })}
                         title="Apagar esta coleção"
                         aria-label="Apagar coleção"
                         className="w-8 h-8 rounded-full flex items-center justify-center bg-neutral-900 border border-neutral-800 text-neutral-500 hover:text-red-400 hover:border-red-500/40 transition-ui press"
@@ -3544,7 +3653,7 @@ export default function Home() {
                   <p className="text-xs font-bold text-neutral-500 mt-2 break-words">{fetchError}</p>
                 </div>
                 <button
-                  onClick={() => fetchPage(1, false)}
+                  onClick={() => { fetchPage(1, false); loadFacets(); }}
                   className="flex items-center gap-2 h-10 px-4 rounded-xl bg-white text-black text-[11px] font-semibold hover:bg-neutral-200 transition-ui press"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -3677,7 +3786,7 @@ export default function Home() {
                           hasArt={anyArt}
                           isRendering={renderingRefId === ref.id}
                           thumbSize={thumbSize}
-                          renderedUrl={renderCache[ref.id]?.url}
+                          renderedUrl={(selected?.id === ref.id && renderResult) || renderCache[ref.id]?.url}
                           // Teto de 240ms no atraso acumulado: `i * step` sem teto
                           // faria o 60º card entrar quase 2s depois do primeiro —
                           // isso não lê como cascata, lê como app travando.
@@ -3737,7 +3846,7 @@ export default function Home() {
                             hasArt={anyArt}
                             isRendering={renderingRefId === ref.id}
                             thumbSize={thumbSize}
-                            renderedUrl={renderCache[ref.id]?.url}
+                            renderedUrl={(selected?.id === ref.id && renderResult) || renderCache[ref.id]?.url}
                             enterDelay={Math.min((i % 24) * 20, 240)}
                             onSelect={selectRef}
                             onApply={handleCardApply}
@@ -3783,7 +3892,7 @@ export default function Home() {
                           hasArt={anyArt}
                           isRendering={renderingRefId === ref.id}
                           thumbSize={thumbSize}
-                          renderedUrl={renderCache[ref.id]?.url}
+                          renderedUrl={(selected?.id === ref.id && renderResult) || renderCache[ref.id]?.url}
                           enterDelay={Math.min((i % 24) * 20, 240)}
                           onSelect={selectRef}
                           onApply={handleCardApply}
@@ -3880,14 +3989,14 @@ export default function Home() {
             maxSize="40%"
             collapsible={true}
             collapsedSize="0%"
-            className="flex flex-col bg-neutral-950 border-l border-neutral-900 shadow-2xl z-10 animate-in slide-in-from-right-4 duration-[var(--dur-slow)] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
+            className="flex flex-col bg-neutral-950 border-l border-neutral-900 shadow-2xl z-10 max-sm:fixed max-sm:inset-x-0 max-sm:top-14 max-sm:bottom-0 max-sm:z-40 animate-in slide-in-from-right-4 duration-[var(--dur-slow)] ease-[cubic-bezier(0.32,0.72,0,1)] overflow-hidden"
           >
             <div className="px-3 py-1.5 border-b border-neutral-900 flex justify-between items-center gap-2 shrink-0">
               <div className="min-w-0 flex items-baseline gap-1.5">
                 <h2 className="font-bold text-[11px] truncate">{selected.name}</h2>
                 <p className="text-[9px] font-bold text-neutral-600 truncate shrink-0">{selected.studio}</p>
               </div>
-              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-neutral-900 text-neutral-500 hover:text-white transition-ui press shrink-0">
+              <button onClick={() => setSelected(null)} title="Fechar painel" aria-label="Fechar painel" className="p-1 rounded-lg hover:bg-neutral-900 text-neutral-500 hover:text-white transition-ui press shrink-0">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -3963,7 +4072,7 @@ export default function Home() {
                     Nunca durante o recorte: ali esta caixa É a área de trabalho, e um
                     overlay escurecendo o que a pessoa está arrastando é a tela brigando
                     com o gesto. */}
-                {rendering && !cropping && (
+                {rendering && renderingRefId === selected.id && !cropping && (
                   <div className="absolute inset-0 flex items-center justify-center px-6">
                     {/* Sinal "trabalhando AQUI", não "espere numa caixa": a própria
                         imagem que já está na superfície pulsa de blur (SSoT com o
@@ -4012,7 +4121,9 @@ export default function Home() {
                   )}
                   {selected.psdPath && (
                     <button
-                      onClick={() => fetch("/api/open-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: selected.psdPath }) })}
+                      onClick={() => fetch("/api/open-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: selected.psdPath }) })
+                        .then((r) => { if (!r.ok) toast.error("Não foi possível abrir a pasta."); })
+                        .catch(() => toast.error("Não foi possível abrir a pasta."))}
                       title="Abrir a pasta do PSD"
                       aria-label="Abrir a pasta do PSD"
                       className="bg-black/80 backdrop-blur shadow-xl hover:bg-white hover:text-black text-white w-9 h-9 rounded-xl flex items-center justify-center transition-ui press"
@@ -4027,7 +4138,7 @@ export default function Home() {
                     resolução fora daqui, âmbar voltou a ter um sentido só nesta tela, e
                     o selo pôde parar de gritar: era sólido, em caps, com brilho. */}
                 {renderResult && isPreviewResult && !cropping && (
-                  <div className="absolute top-3 right-3 bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold px-2 py-0.5 rounded-lg backdrop-blur">Prévia</div>
+                  <div className="absolute top-3 right-3 bg-black/80 text-amber-300 text-[10px] font-semibold px-2 py-0.5 rounded-lg">Prévia</div>
                 )}
                 {renderTime != null && renderTime > 0 && !cropping && (
                   <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur text-[10px] font-bold text-neutral-400 px-2 py-1 rounded-lg tabular-nums">{dec(renderTime / 1000)}s</div>
@@ -4039,6 +4150,22 @@ export default function Home() {
               <div className="flex flex-col p-4 gap-5">
                 {/* Controls Accordion */}
                 <div className="space-y-3">
+                  {psdInfoStatus === "loading" && (
+                    <p className="flex items-center gap-2 text-[11px] text-neutral-500" role="status">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lendo as camadas do PSD
+                    </p>
+                  )}
+                  {psdInfoStatus === "error" && (
+                    <div className="flex items-center gap-3 text-[11px] text-neutral-400" role="status">
+                      <span className="min-w-0 flex-1 leading-relaxed">Não deu para ler as camadas deste PSD. A arte ainda entra, sem escolha de face.</span>
+                      <button
+                        onClick={() => loadPsdInfo(selected)}
+                        className="shrink-0 h-7 px-2.5 rounded-lg border border-neutral-800 text-[10px] font-bold text-neutral-300 hover:bg-neutral-900 hover:text-white transition-ui press"
+                      >
+                        Tentar de novo
+                      </button>
+                    </div>
+                  )}
                   <SmartObjectList
                     psdInfo={psdInfo}
                     faces={faces}
@@ -4153,8 +4280,8 @@ export default function Home() {
                           {/* Brand shortcuts — só quando sem arte */}
                           {brandId && !artPreview && (
                             <div className="flex flex-col gap-2 shrink-0 w-[4.5rem]">
-                              <button onClick={(e) => { e.stopPropagation(); loadBrandLogoAsArt(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Zap className="w-4 h-4" /><span>Logo</span></button>
-                              <button onClick={(e) => { e.stopPropagation(); openLibrary(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Library className="w-4 h-4" /><span>Library</span></button>
+                              <button onClick={async (e) => { e.stopPropagation(); if (!(await loadBrandLogoAsArt())) toast.error("Não deu para carregar o logo desta marca"); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Zap className="w-4 h-4" /><span>Logo</span></button>
+                              <button onClick={(e) => { e.stopPropagation(); openLibrary(); }} className="flex-1 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-neutral-800 text-[10px] font-bold text-neutral-400 hover:bg-white hover:text-black transition-ui press py-1"><Library className="w-4 h-4" /><span>Arquivos</span></button>
                             </div>
                           )}
                         </div>
@@ -4371,7 +4498,7 @@ export default function Home() {
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-sm font-semibold text-white">Session</h2>
+                  <h2 className="text-sm font-semibold text-white">Sessão</h2>
                   <span className="text-[10px] font-bold text-neutral-500 bg-neutral-900 px-2 py-0.5 rounded-full border border-neutral-800">{entries.length} renders</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -4432,8 +4559,9 @@ export default function Home() {
                         {/* Download button */}
                         <button
                           onClick={(e) => { e.stopPropagation(); triggerDownloads([[id, { url, name }]]); }}
-                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 hover:bg-white hover:text-black transition-[color,background-color,border-color,opacity]"
-                          title="Download"
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 text-white opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white hover:text-black transition-[color,background-color,border-color,opacity]"
+                          title="Baixar"
+                          aria-label="Baixar"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
@@ -4476,7 +4604,7 @@ export default function Home() {
                 onClick={(e) => e.stopPropagation()}
                 className="flex items-center gap-2 bg-white text-black text-xs font-bold px-4 py-2 rounded-xl hover:bg-neutral-200 transition-ui press"
               >
-                <Download className="w-3.5 h-3.5" /> Download
+                <Download className="w-3.5 h-3.5" /> Baixar
               </a>
               <button
                 onClick={() => setFullscreen(false)}
@@ -4498,7 +4626,7 @@ export default function Home() {
 
           <div className="p-4 text-center text-[10px] font-bold text-neutral-500 bg-neutral-950/50">
             {renderTime != null && renderTime > 0 && `Processado em ${dec(renderTime / 1000)}s`}
-            {renderResult && ` · ${isPreviewResult ? "JPEG Preview" : "PNG Lossless"}`}
+            {renderResult && ` · ${isPreviewResult ? "prévia em JPEG" : "PNG final"}`}
           </div>
         </DialogContent>
       </Dialog>
@@ -4749,7 +4877,7 @@ export default function Home() {
               <div className="px-6 py-2.5 bg-neutral-900/20 border-b border-neutral-800/50 shrink-0">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-bold text-neutral-500">
-                    Hashing {dupesProgress.hashed.toLocaleString()} / {dupesProgress.total.toLocaleString()} arquivos candidatos
+                    Comparando {dupesProgress.hashed.toLocaleString()} / {dupesProgress.total.toLocaleString()} arquivos candidatos
                   </span>
                   <span className="text-[10px] font-semibold text-amber-500">{dupesProgress.pct}%</span>
                 </div>
