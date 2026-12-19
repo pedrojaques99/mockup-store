@@ -46,7 +46,7 @@ function shader(areas: Area[], arte: AreaArte[]) {
     u.push(`uniform sampler2D dif_${a.id}; uniform vec3 cor_${a.id};`);
     if (!ehArte(a)) { c.push(`l += texelFetch(dif_${a.id}, p, 0).rgb * (cor_${a.id} - ${a.ref.toFixed(4)});`); return; }
     const k = arte.indexOf(a);
-    u.push(`uniform sampler2D arte_${a.id}; uniform sampler3D fiel_${a.id};`);
+    u.push(`uniform sampler2D arte_${a.id}; uniform sampler3D fiel_${a.id}; uniform float compensa_${a.id};`);
     if (a.some) { c.push(`l += texelFetch(dif_${a.id}, p, 0).rgb * (cor_${a.id} - ${a.ref.toFixed(4)});`); return; }
     if (temVizinho(a)) u.push(`uniform float h_${a.id}[9];`);
     if (a.plano) {
@@ -65,20 +65,20 @@ float coc_${a.id}(vec2 q){ return float(texelFetch(uvm_${a.id}, ivec2(q), 0).b)/
   if(r<.6){ s=textureGrad(arte_${a.id}, vec2(o.x,1.-o.y), gx*vec2(1,-1), gy*vec2(1,-1)).rgb; }
   else { for(int i=0;i<32;i++){ float t=float(i)+.5, d=r*sqrt(t/32.), an=t*2.39996; vec2 w=o+gx*d*cos(an)+gy*d*sin(an); float g=max(1.,r*.3);
     s+=textureGrad(arte_${a.id}, vec2(w.x,1.-w.y), gx*g*vec2(1,-1), gy*g*vec2(1,-1)).rgb; } s/=32.; }
-  return mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), fiel); }`);
+  return mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), compensa_${a.id}); }`);
     // Luz que a arte joga em volta: reflexo no tampo, brilho no teclado. Pega o trecho da arte
     // mais perto do pixel, espelhado na borda e cada vez mais borrado com a distância.
     if (temVizinho(a)) f.push(`vec3 perto_${a.id}(vec2 q){
   vec2 t=q/tam; float n=h_${a.id}[6]*t.x+h_${a.id}[7]*t.y+1.; if(n<.05) return cor_${a.id};
   vec2 o=vec2(h_${a.id}[0]*t.x+h_${a.id}[1]*t.y+h_${a.id}[2], h_${a.id}[3]*t.x+h_${a.id}[4]*t.y+h_${a.id}[5])/n, b=clamp(o,0.,1.); float d=length(o-b); b=clamp(2.*b-o,0.,1.);
   vec3 s=textureLod(arte_${a.id}, vec2(b.x,1.-b.y), 7.5+2.*d).rgb;
-  return mix(mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), fiel), cor_${a.id}, smoothstep(.25,1.2,d)); }`);
+  return mix(mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), compensa_${a.id}), cor_${a.id}, smoothstep(.25,1.2,d)); }`);
     const fora = temVizinho(a) ? `perto_${a.id}(q)` : `cor_${a.id}`;
     c.push(`{ float w=clamp(m[${k}]*30.,0.,1.); vec3 k=w<1. ? ${fora} : vec3(0); if(w>0.) k=mix(k, le_${a.id}(q), w); l += texelFetch(dif_${a.id}, p, 0).rgb * (k - ${a.ref.toFixed(4)}); }`);
   });
   return `#version 300 es
 precision highp float; precision highp sampler3D; precision highp usampler2D;
-uniform sampler2D base, mascara; uniform sampler3D lut; uniform vec2 tam; uniform vec3 curva; uniform float fiel, grao; out vec4 saida;
+uniform sampler2D base, mascara; uniform sampler3D lut; uniform vec2 tam; uniform vec3 curva; uniform float grao; out vec4 saida;
 ${u.join("\n")}
 vec3 srgb(vec3 v){ v=clamp(v,0.,1.); return mix(12.92*v, 1.055*pow(v,vec3(1./2.4))-.055, step(.0031308,v)); }
 vec3 cubo(sampler3D t, vec3 v, float n){ return texture(t, v*(n-1.)/n+.5/n).rgb; }
@@ -108,6 +108,8 @@ export class Motor {
   private expo: Record<string, number> = {};
   private media: Record<string, number[]> = {};
   private cubos: Record<string, Float32Array> = {};
+  /** Áreas sem arte, que mostram o material da peça como o Blender o renderizou. */
+  private cruas = new Set<string>();
   private mapas: Record<string, Uint16Array> = {};
   private morto = false;
   private arte: AreaArte[];
@@ -267,20 +269,28 @@ export class Motor {
    * Cor para pintar o fundo transparente da arte, de modo que ele saia igual à peça em volta.
    * Com a cor original a peça não é compensada, mas a arte é: aqui se desfaz a compensação.
    */
-  corDaPeca(a: AreaArte, aj: Pick<Ajustes, "cores" | "fiel">): string | undefined {
+  corDaPeca(a: AreaArte, aj: Pick<Ajustes, "cores" | "fiel">, vazia = false): string | undefined {
     const peca = this.cena.areas.find((x) => x.id === a.base);
     if (!peca || peca.tipo !== "cor") return undefined;
     const hex = aj.cores[peca.id] ?? peca.padrao;
-    if (aj.cores[peca.id] || !aj.fiel || a.some) return hex;
+    if (vazia || aj.cores[peca.id] || !aj.fiel || a.some) return hex;
     const alvo = hexRgb(hex).map((v) => lin(v) * a.branco);
     let s = hexRgb(hex);
     for (let k = 0; k < 40; k++) { const o = this.leCubo(this.cubos[a.id], s); s = s.map((v, i) => Math.min(1, v * ((alvo[i] + 1e-4) / (o[i] + 1e-4)) ** 0.35)); }
+    // Na sombra a compensação bate no teto, um canal antes do outro, e a peça sairia rosada.
+    if (s.some((v) => v >= 1)) return hex;
     return "#" + s.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
   }
 
-  /** Sobe a arte já enquadrada na proporção da área. */
-  poeArte(id: string, img: HTMLCanvasElement) {
+  /** A peça está com a cor original? Então a área sem arte dispensa compensação. */
+  pecaOriginal(a: AreaArte, aj: Pick<Ajustes, "cores">) {
+    return !a.some && !aj.cores[a.base ?? ""] && this.cena.areas.some((x) => x.id === a.base && x.tipo === "cor");
+  }
+
+  /** Sobe a arte já enquadrada na proporção da área. `crua`: só o material da peça, sem compensar. */
+  poeArte(id: string, img: HTMLCanvasElement, crua = false) {
     if (this.morto) return;
+    this.cruas[crua ? "add" : "delete"](id);
     const { gl } = this, nome = `arte_${id}`;
     this.unidade(nome, gl.TEXTURE_2D);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -300,8 +310,12 @@ export class Motor {
     if (this.morto) return;
     const { gl } = this;
     gl.viewport(0, 0, this.cena.w, this.cena.h);
-    for (const a of this.cena.areas) gl.uniform3fv(this.loc(`cor_${a.id}`), this.corFinal(a, ehArte(a) ? this.media[a.id] ?? [0.9, 0.9, 0.9] : hexRgb(aj.cores[a.id] ?? a.padrao), ehArte(a) || aj.cores[a.id] ? aj.fiel : 0));
-    gl.uniform1f(this.loc("fiel"), aj.fiel); gl.uniform1f(this.loc("grao"), aj.grao);
+    for (const a of this.cena.areas) {
+      const fiel = (ehArte(a) ? !this.cruas.has(a.id) : aj.cores[a.id]) ? aj.fiel : 0;
+      gl.uniform3fv(this.loc(`cor_${a.id}`), this.corFinal(a, ehArte(a) ? this.media[a.id] ?? [0.9, 0.9, 0.9] : hexRgb(aj.cores[a.id] ?? a.padrao), fiel));
+      if (ehArte(a)) gl.uniform1f(this.loc(`compensa_${a.id}`), fiel);
+    }
+    gl.uniform1f(this.loc("grao"), aj.grao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

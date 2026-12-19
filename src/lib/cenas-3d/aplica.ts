@@ -12,7 +12,8 @@ export function aplica(m: Motor, guia: boolean, so?: Set<string>) {
   for (const a of c.areas.filter(ehArte)) {
     if (so && !so.has(a.id)) continue;
     const v = s.artes[`${c.cena}/${a.id}`];
-    m.poeArte(a.id, compoe(a, v?.arte ?? null, v?.enquadre ?? null, m.corDaPeca(a, aj), guia));
+    const crua = !v?.arte && m.pecaOriginal(a, aj);
+    m.poeArte(a.id, compoe(a, v?.arte ?? null, v?.enquadre ?? null, m.corDaPeca(a, aj, crua), guia), crua);
   }
   m.desenha(aj);
 }
