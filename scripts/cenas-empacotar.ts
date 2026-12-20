@@ -24,7 +24,9 @@ async function main() {
     const zip = zipSync(arquivos, FIXO);
     await writeFile(join(saida, `${c.id}.zip`), zip);
     indice.push({ id: c.id, bytes: zip.length, sha256: createHash("sha256").update(zip).digest("hex"), cena: c.cena, titulo: c.titulo, angulo: c.angulo, ordem: c.ordem, grupo: c.grupo, areas: c.areas.filter((a) => ehArte(a) && !a.some).map((a) => a.nome) });
-    if (arquivos["capa.jpg"]) capas[`${c.id}.jpg`] = arquivos["capa.jpg"];
+    // No catálogo a cena aparece com a arte de exemplo (`vitrine.jpg`, fora do .zip); baixada, ela chega vazia.
+    const vitrine = await readFile(join(RAIZ, c.id, "vitrine.jpg")).catch(() => arquivos["capa.jpg"]);
+    if (vitrine) capas[`${c.id}.jpg`] = vitrine;
   }
   await writeFile(join(saida, "capas.zip"), zipSync(capas, FIXO));
   await writeFile(join(saida, "cenas-3d.json"), JSON.stringify(indice, null, 1));
