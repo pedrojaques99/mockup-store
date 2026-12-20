@@ -3,7 +3,9 @@
  *
  * A luz soma, então a cena é uma conta linear nas cores das áreas:
  *   pixel = base + Σ dif[área] · (cor − ref[área])
- * e só depois passa pela curva AgX, tirada do próprio Blender (`lut.bin`). Trocar
+ * A luz que uma peça rebate na outra ainda é filtrada pela cor de quem recebe: o pixel
+ * acha a sua peça (a que responde por quase toda a luz dele) e multiplica o rebote por ela.
+ * Só depois passa pela curva AgX, tirada do próprio Blender (`lut.bin`). Trocar
  * arte ou cor é refazer a conta: sombra, reflexo, desfoque e luz rebatida acompanham.
  * Medido contra o render de verdade da mesma arte: diferença média de 0,9 em 255.
  */
@@ -40,23 +42,27 @@ const temVizinho = (a: AreaArte) => !!a.h && (a.erro ?? 1) < 0.15;
 const VERT = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
 
+/** Posição do mapa de UV da área na pilha `mapas`. Área plana usa a homografia e não tem mapa. */
+const comMapa = (a: AreaArte) => !a.some && !a.plano;
+const camadaUv = (arte: AreaArte[], a: AreaArte) => arte.filter(comMapa).indexOf(a);
+
 function shader(areas: Area[], arte: AreaArte[]) {
   const u: string[] = [], f: string[] = [], c: string[] = [];
-  areas.forEach((a) => {
-    u.push(`uniform sampler2D dif_${a.id}; uniform vec3 cor_${a.id};`);
-    if (!ehArte(a)) { c.push(`l += texelFetch(dif_${a.id}, p, 0).rgb * (cor_${a.id} - ${a.ref.toFixed(4)});`); return; }
+  areas.forEach((a, i) => {
+    u.push(`uniform vec3 cor_${a.id};`);
+    if (!ehArte(a)) { c.push(`soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, cor_${a.id}, ${a.ref.toFixed(4)});`); return; }
     const k = arte.indexOf(a);
     u.push(`uniform sampler2D arte_${a.id}; uniform sampler3D fiel_${a.id}; uniform float compensa_${a.id};`);
-    if (a.some) { c.push(`l += texelFetch(dif_${a.id}, p, 0).rgb * (cor_${a.id} - ${a.ref.toFixed(4)});`); return; }
+    if (a.some) { c.push(`soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, cor_${a.id}, ${a.ref.toFixed(4)});`); return; }
     if (temVizinho(a)) u.push(`uniform float h_${a.id}[9];`);
     if (a.plano) {
       u.push(`uniform vec3 foco_${a.id};`);
       f.push(`vec2 uv_${a.id}(vec2 q){ q/=tam; float n=h_${a.id}[6]*q.x+h_${a.id}[7]*q.y+1.; return vec2(h_${a.id}[0]*q.x+h_${a.id}[1]*q.y+h_${a.id}[2], h_${a.id}[3]*q.x+h_${a.id}[4]*q.y+h_${a.id}[5])/n; }
 float coc_${a.id}(vec2 q){ q/=tam; return abs(dot(foco_${a.id}, vec3(q,1.))); }`);
     } else {
-      u.push(`uniform highp usampler2D uvm_${a.id};`);
-      f.push(`vec2 uv_${a.id}(vec2 q){ return vec2(texelFetch(uvm_${a.id}, clamp(ivec2(q), ivec2(0), ivec2(tam)-1), 0).rg)/65535.*1.5-.25; }
-float coc_${a.id}(vec2 q){ return float(texelFetch(uvm_${a.id}, ivec2(q), 0).b)/256.; }`);
+      const c = camadaUv(arte, a);
+      f.push(`vec2 uv_${a.id}(vec2 q){ return vec2(texelFetch(mapas, ivec3(clamp(ivec2(q), ivec2(0), ivec2(tam)-1), ${c}), 0).rg)/65535.*1.5-.25; }
+float coc_${a.id}(vec2 q){ return float(texelFetch(mapas, ivec3(ivec2(q), ${c}), 0).b)/256.; }`);
     }
     // Derivada pelo vizinho, limitada: na divisa entre duas peças o salto do mapa não é tamanho de pixel.
     f.push(`vec3 le_${a.id}(vec2 q){
@@ -74,20 +80,23 @@ float coc_${a.id}(vec2 q){ return float(texelFetch(uvm_${a.id}, ivec2(q), 0).b)/
   vec3 s=textureLod(arte_${a.id}, vec2(b.x,1.-b.y), 7.5+2.*d).rgb;
   return mix(mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), compensa_${a.id}), cor_${a.id}, smoothstep(.25,1.2,d)); }`);
     const fora = temVizinho(a) ? `perto_${a.id}(q)` : `cor_${a.id}`;
-    c.push(`{ float w=clamp(m[${k}]*30.,0.,1.); vec3 k=w<1. ? ${fora} : vec3(0); if(w>0.) k=mix(k, le_${a.id}(q), w); l += texelFetch(dif_${a.id}, p, 0).rgb * (k - ${a.ref.toFixed(4)}); }`);
+    c.push(`{ float w=clamp(m[${k}]*30.,0.,1.); vec3 k=w<1. ? ${fora} : vec3(0); if(w>0.) k=mix(k, le_${a.id}(q), w); soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, k, ${a.ref.toFixed(4)}); }`);
   });
   return `#version 300 es
-precision highp float; precision highp sampler3D; precision highp usampler2D;
-uniform sampler2D base, mascara; uniform sampler3D lut; uniform vec2 tam; uniform vec3 curva; uniform float grao; out vec4 saida;
+precision highp float; precision highp sampler3D; precision highp sampler2DArray; precision highp usampler2DArray;
+uniform sampler2DArray luz; uniform usampler2DArray mapas; uniform sampler2D mascara; uniform sampler3D lut; uniform vec2 tam; uniform vec3 curva; uniform float grao; out vec4 saida;
 ${u.join("\n")}
 vec3 srgb(vec3 v){ v=clamp(v,0.,1.); return mix(12.92*v, 1.055*pow(v,vec3(1./2.4))-.055, step(.0031308,v)); }
 vec3 cubo(sampler3D t, vec3 v, float n){ return texture(t, v*(n-1.)/n+.5/n).rgb; }
 float acaso(vec2 v){ vec3 a=fract(vec3(v.xyx)*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+vec3 fundo, total=vec3(0), dono=vec3(0), filtro=vec3(0); float parte=0.;
+void soma(vec3 d, vec3 cor, float ref){ vec3 x=d*(cor-ref); float s=dot(d,vec3(1))*ref/max(dot(fundo,vec3(1)),3e-6); total+=x; if(s>parte){ parte=s; dono=x; filtro=(cor-ref)/ref; } }
 ${f.join("\n")}
 void main(){
   ivec2 p=ivec2(int(gl_FragCoord.x), int(tam.y)-1-int(gl_FragCoord.y)); vec2 q=vec2(p)+.5; vec4 m=texelFetch(mascara,p,0);
-  vec3 l=texelFetch(base,p,0).rgb;
+  fundo=texelFetch(luz,ivec3(p,0),0).rgb;
   ${c.join("\n  ")}
+  vec3 l=fundo+total+smoothstep(.6,.9,parte)*filtro*(total-dono);
   vec3 v=clamp((log2(max(l,exp2(curva.y)))-curva.y)/(curva.z-curva.y),0.,1.);
   v=cubo(lut,v,curva.x);
   if(grao>0.){ float g=acaso(q)+acaso(q+71.3)+acaso(q*1.7+13.1)-1.5, y=dot(v,vec3(.3,.6,.1)); v+=g*grao*.075*(.35+.65*(1.-abs(2.*y-1.))); }
@@ -154,7 +163,12 @@ export class Motor {
     gl.useProgram(this.prog); gl.bindVertexArray(gl.createVertexArray());
 
     const base = desfazPlanos(arq.get("base.bin")!, w * h);
-    this.tex2d("base", () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB16F, w, h, 0, gl.RGB, gl.HALF_FLOAT, base));
+    // Base, diferenças e mapas vão empilhados: o navegador só garante 16 texturas por
+    // desenho, e uma cena com três rótulos curvos passaria disso.
+    const poeLuz = (d: Uint16Array, camada: number) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, camada, w, h, 1, gl.RGB, gl.HALF_FLOAT, d);
+    const comUv = this.arte.filter(comMapa);
+    this.pilha("luz", gl.RGB16F, cena.areas.length + 1); poeLuz(base, 0);
+    if (comUv.length) this.pilha("mapas", gl.RGBA16UI, comUv.length);
     this.mascaraCpu = arq.get("mascara.bin")!;
     this.tex2d("mascara", () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.mascaraCpu));
     const lb = arq.get("lut.bin")!, lut16 = new Uint16Array(lb.buffer, lb.byteOffset, lb.byteLength / 2), n = cena.lut.n;
@@ -163,12 +177,12 @@ export class Motor {
     for (let i = 0; i < n ** 3; i++) for (let c = 0; c < 3; c++) this.lutCpu[i * 3 + c] = meiaParaNumero(lut16[i * 4 + c]);
     for (const a of cena.areas) {
       const d = desfazPlanos(arq.get(`dif-${a.id}.bin`)!, w * h), k = ehArte(a) ? this.arte.indexOf(a) : -1;
-      this.tex2d(`dif_${a.id}`, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB16F, w, h, 0, gl.RGB, gl.HALF_FLOAT, d));
+      this.unidade("luz", gl.TEXTURE_2D_ARRAY); poeLuz(d, cena.areas.indexOf(a) + 1);
       this.expo[a.id] = this.exposicao(d, k);
-      if (ehArte(a) && !a.some && !a.plano) {
+      if (ehArte(a) && comMapa(a)) {
         const b = arq.get(`uv-${a.id}.bin`)!, uv = new Uint16Array(b.buffer, b.byteOffset, b.byteLength / 2);
         this.mapas[a.id] = uv;
-        this.tex2d(`uvm_${a.id}`, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16UI, w, h, 0, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, uv));
+        this.unidade("mapas", gl.TEXTURE_2D_ARRAY); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, comUv.indexOf(a), w, h, 1, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, uv);
       }
       if (ehArte(a)) {
         const t = (this.cubos[a.id] = this.cuboFiel(a));
@@ -201,6 +215,13 @@ export class Motor {
     const { gl } = this;
     this.unidade(nome, gl.TEXTURE_2D); sobe();
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+  }
+
+  /** Pilha de camadas do tamanho da cena, que ocupa uma textura só. */
+  private pilha(nome: string, formato: number, camadas: number) {
+    const { gl } = this, T = gl.TEXTURE_2D_ARRAY;
+    this.unidade(nome, T); gl.texStorage3D(T, 1, formato, this.cena.w, this.cena.h, camadas);
+    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(T, p, v);
   }
 
   private tex3d(nome: string, sobe: () => void) {

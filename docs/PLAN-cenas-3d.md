@@ -16,6 +16,10 @@ A luz soma. O Blender exporta a cena com cada área em cinza e mais um render po
 
 `pixel = base + soma(dif[área] × (cor − ref[área]))`, e depois a curva AgX do próprio Blender.
 
+A luz que uma peça rebate na outra não é só soma: ela ainda passa pela cor de quem recebe. Sem isso, um logo vermelho perto de um capô azul saía roxo. O compositor descobre de que peça é cada pixel (a área que responde por quase toda a luz dele) e filtra o rebote das vizinhas por essa cor. Contra o render de verdade, a diferença média do letreiro caiu de 1,28 para 0,78 e a das garrafas em fila de 2,20 para 1,51 (em 255).
+
+Base, diferenças e mapas de UV sobem empilhados em `sampler2DArray`, porque o navegador só garante 16 texturas por desenho. Uma cena com três rótulos curvos passava disso e não abria.
+
 Por isso sombra, reflexo, desfoque e luz rebatida acompanham a arte. Conferido contra o render de verdade da mesma arte no livro: diferença média abaixo de 1 em 255.
 
 | Peça | Onde |
@@ -31,6 +35,8 @@ Por isso sombra, reflexo, desfoque e luz rebatida acompanham a arte. Conferido c
 
 ## Cena nova
 Uma entrada em `CENAS` no `vazias.py`: materiais que recebem arte, retângulo em metros, materiais que recebem cor. Depois `python vazias.py <cena>`. Aparece na galeria sozinha.
+
+Antes de publicar, abra a cena no app com arte em todas as áreas. A conferência em Python mede a cor, mas não vê limite de placa nem erro de shader.
 
 ## O que falta
 - [ ] 4K: `python vazias.py --alto <cena>`. O botão do estúdio passa a baixar 3840 × 2160 quando a versão existe.

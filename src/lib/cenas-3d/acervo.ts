@@ -5,7 +5,8 @@ import { join } from "path";
 import type { Cena3D } from "./tipos";
 
 export const RAIZ = process.env.CENAS_3D || join(process.cwd(), "data", "cenas-3d");
-const ID = /^[a-z0-9_]+-\d+$/;
+// O nome da cena pode ter hífen (`vinil-aparador-1`); o ângulo é sempre o número do fim.
+const ID = /^[a-z0-9_]+(-[a-z0-9_]+)*-\d+$/;
 const ARQUIVO = /^(alto-)?(cena\.json|capa\.jpg|base\.bin|lut\.bin|mascara\.bin|(dif|uv)-[a-z0-9_]+\.bin)$/;
 
 /** Caminho do arquivo, ou null quando o pedido não é de um arquivo do contrato. */

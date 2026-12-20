@@ -35,12 +35,13 @@ superfície anunciante na foto e coloca a arte por cima — sem Photoshop e sem 
 
 ## Cenas 3D
 
-Cenas feitas no Blender, sem marca, prontas para receber a sua arte. A troca é na hora, no
+Sessenta cenas feitas no Blender, sem marca, prontas para receber a sua arte: embalagem, bebida,
+comida, papelaria, livro, vinil, vestuário, telas e rua. A troca é na hora, no
 navegador: sombra, reflexo e desfoque acompanham a arte, sem Photoshop, sem Blender e sem
 crédito de IA.
 
 ```bash
-npm run cenas   # baixa as cenas (uma vez só; depois funciona sem internet)
+npm run cenas   # baixa as cenas (941 MB, uma vez só; depois funciona sem internet)
 npm run dev     # abra http://localhost:3000/cenas-3d
 ```
 
@@ -48,7 +49,7 @@ npm run dev     # abra http://localhost:3000/cenas-3d
 2. **Abra uma cena.** Arraste a arte para mover, role para ampliar, troque as cores e o ângulo.
 3. **Baixe** um PNG, ou todas as cenas num .zip.
 
-Quer só algumas? `npm run cenas -- livro notebook`. Precisa de um navegador com WebGL2, que é
+Quer só algumas? `npm run cenas -- livro notebook pacote-cafe`. Precisa de um navegador com WebGL2, que é
 qualquer um atual. Como funciona por dentro: [`docs/PLAN-cenas-3d.md`](docs/PLAN-cenas-3d.md).
 
 ## Rodando
