@@ -25,7 +25,7 @@ Por isso sombra, reflexo, desfoque e luz rebatida acompanham a arte. Conferido c
 | Peça | Onde |
 |---|---|
 | Exportador | `vazias.py`, no projeto Blender da Visant (fora deste repositório) |
-| Baixar as cenas | `npm run cenas` |
+| Baixar cenas | botão em cada cartão de `/cenas-3d`, ou `npm run cenas -- <nome>`; os dois usam `catalogo.ts` |
 | Publicar as cenas | `scripts/cenas-empacotar.ts` e o Release `cenas-3d-v1` |
 | Conferência com o render | `confere_vazia.py <cena>-<n>`, depois de exportar com `--prova` |
 | Arquivos das cenas | `data/cenas-3d/<cena>-<n>/` (fora do git) ou a pasta em `CENAS_3D` |

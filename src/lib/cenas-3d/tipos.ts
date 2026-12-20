@@ -23,5 +23,13 @@ export interface Cena3D {
   /** mtime do `cena.json`: entra na URL das camadas, que por isso são imutáveis. */
   v?: number;
 }
+/** Uma linha do índice do Release: o bastante para mostrar a cena antes de baixar. */
+export interface CenaNoCatalogo {
+  id: string; bytes: number; sha256: string;
+  cena: string; titulo: string; angulo: string; ordem: number; grupo: string;
+  /** Nomes das áreas de arte que aparecem neste ângulo. */
+  areas: string[];
+}
+export type CenaParaBaixar = CenaNoCatalogo & { mudou: boolean };
 export const ehArte = (a: Area): a is AreaArte => a.tipo === "arte";
 export const ehCor = (a: Area): a is AreaCor => a.tipo === "cor";

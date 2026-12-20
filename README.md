@@ -41,15 +41,16 @@ navegador: sombra, reflexo e desfoque acompanham a arte, sem Photoshop, sem Blen
 crédito de IA.
 
 ```bash
-npm run cenas   # baixa as cenas (941 MB, uma vez só; depois funciona sem internet)
 npm run dev     # abra http://localhost:3000/cenas-3d
 ```
 
-1. **Solte uma arte na galeria** para vê-la em todas as cenas de uma vez.
+1. **Escolha e baixe** só as cenas que for usar, no botão de cada uma (8 a 30 MB). O app vem sem
+   nenhuma, e o que você baixou abre sem internet.
+1. **Solte uma arte na galeria** para vê-la em todas as cenas baixadas de uma vez.
 2. **Abra uma cena.** Arraste a arte para mover, role para ampliar, troque as cores e o ângulo.
-3. **Baixe** um PNG, ou todas as cenas num .zip.
+3. **Exporte** um PNG, ou todas as cenas num .zip.
 
-Quer só algumas? `npm run cenas -- livro notebook pacote-cafe`. Precisa de um navegador com WebGL2, que é
+Pelo terminal: `npm run cenas -- livro pacote-cafe`, ou `npm run cenas` para todas (941 MB). Precisa de um navegador com WebGL2, que é
 qualquer um atual. Como funciona por dentro: [`docs/PLAN-cenas-3d.md`](docs/PLAN-cenas-3d.md).
 
 ## Rodando
