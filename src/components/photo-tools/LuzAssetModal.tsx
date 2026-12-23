@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
-import { X, Upload, Loader2, Search } from "lucide-react";
+import { X, Upload, Loader2, Search } from "@/components/icons";
 
 interface OverlayItem {
   name: string;

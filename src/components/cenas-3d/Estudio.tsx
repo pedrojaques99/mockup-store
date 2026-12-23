@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileDown, ImagePlus, Images, Loader2, RotateCcw, RotateCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileDown, ImagePlus, Images, Loader2, RotateCcw, RotateCw, Trash2 } from "@/components/icons";
 import { ColorPicker, type ColorSwatch } from "@/components/ui/ColorPicker";
 import { IconButton } from "@/components/ui/IconButton";
 import { Segmented } from "@/components/ui/Segmented";

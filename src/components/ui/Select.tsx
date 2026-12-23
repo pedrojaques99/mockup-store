@@ -13,7 +13,7 @@
  * lista suspensa escrita à mão, que é onde some o teclado e a a11y.
  */
 import * as RS from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export interface SelectOption {

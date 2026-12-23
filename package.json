@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@printmadehq/mockup-generator": "^1.0.5",
     "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-popover": "^1.1.17",
@@ -65,7 +66,6 @@
     "idb-keyval": "^6.2.5",
     "konva": "^10.3.0",
     "lottie-react": "^2.4.1",
-    "lucide-react": "^1.17.0",
     "magic-wand-tool": "^1.1.7",
     "minisearch": "^7.2.0",
     "mongodb": "^7.3.0",

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, HardDriveDownload, ImagePlus, Loader2, Search, X } from "lucide-react";
+import { ArrowLeft, Download, HardDriveDownload, ImagePlus, Loader2, Search, X } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { baixa, fotografa } from "@/lib/cenas-3d/aplica";

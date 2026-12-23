@@ -20,7 +20,7 @@
  *    o clique, a frase fica visível, não escondida numa ajuda.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownToLine, Check, Loader2, RefreshCw, AlertTriangle } from "lucide-react";
+import { ArrowDownToLine, Check, Loader2, RefreshCw, AlertTriangle } from "@/components/icons";
 
 type Estado = {
   versionavel: boolean;

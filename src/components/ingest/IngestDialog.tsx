@@ -13,7 +13,7 @@ import {
   Search,
   Import,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { IngestStepper } from "./IngestStepper";

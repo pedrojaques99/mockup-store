@@ -3,7 +3,7 @@
 /** Artwork drop zone (SSoT — Render panel slot, full-screen hero, e a variante
  *  `quad` que vive DENTRO do smart object e adapta a densidade ao espaço). */
 import { useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload } from "@/components/icons";
 
 export function ArtDropZone({
   onFile,

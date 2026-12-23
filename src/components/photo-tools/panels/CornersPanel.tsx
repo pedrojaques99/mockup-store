@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 function ratioLabel(w: number, h: number): string {

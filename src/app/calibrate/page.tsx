@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Loader2, Save, ChevronLeft, ChevronRight, RefreshCw, Eye, EyeOff, CheckCircle2,
   Ban, RotateCcw, FolderOpen, Upload, Mountain, Shirt, Play, Grid3x3, Lasso, Scan,
-} from "lucide-react";
+} from "@/components/icons";
 import dynamic from "next/dynamic";
 import { defaultMesh, ensureTangents, autoSmoothTangents, applyDispToMesh, meshFromDepth, type WarpMesh } from "@/lib/mesh-core";
 import { AuthChip } from "@/components/AuthChip";

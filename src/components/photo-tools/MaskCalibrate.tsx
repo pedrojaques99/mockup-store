@@ -10,7 +10,7 @@
  * grava sidecar `<name>.mask.png` referenciado em `QuadEntry.surfaceMaskRel`.
  */
 import { useRef, useState, useCallback, useEffect } from "react";
-import { Pen, Brush, Wand2, Pipette, Eraser, RotateCcw, Plus, Minus, Eye, EyeOff } from "lucide-react";
+import { Pen, Brush, Wand2, Pipette, Eraser, RotateCcw, Plus, Minus, Eye, EyeOff } from "@/components/icons";
 import PenMaskCanvas, { type PenApi } from "@/components/PenMaskCanvas";
 import BrushCanvas, { type BrushApi } from "@/components/BrushCanvas";
 import SegmentCanvas, { type SegApi, type SegMode } from "@/components/SegmentCanvas";

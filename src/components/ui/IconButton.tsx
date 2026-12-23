@@ -10,7 +10,7 @@
  * (o ToolRail já embrulha os painéis num).
  */
 import { forwardRef } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { Icone } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/Tooltip";
 
@@ -40,7 +40,7 @@ const SELECTED: Record<IconButtonVariant, string> = {
 };
 
 export interface IconButtonProps {
-  icon: LucideIcon;
+  icon: Icone;
   /** Tooltip + aria-label (obrigatório → o ícone nunca fica mudo). */
   label: string;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;

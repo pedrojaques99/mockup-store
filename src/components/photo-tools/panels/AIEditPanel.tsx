@@ -9,7 +9,7 @@
  * Visual: alinhado ao design system dos painéis (superfícies zinc, acento único acc2,
  * títulos discretos). Sem caixas saturadas — hierarquia por espaço e tipografia.
  */
-import { Wand2, Loader2, Lasso, X, Eraser, Replace, Paintbrush } from "lucide-react";
+import { Wand2, Loader2, Lasso, X, Eraser, Replace, Paintbrush } from "@/components/icons";
 import { Segmented } from "@/components/ui/Segmented";
 
 export type AiEditMode = "replace" | "remove" | "retouch";

@@ -11,15 +11,15 @@
  */
 import { Fragment, useEffect, useRef } from "react";
 import Draggable from "react-draggable";
-import { X } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { X } from "@/components/icons";
+import type { Icone } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipProvider } from "@/components/ui/Tooltip";
 
 export interface RailTool<T extends string = string> {
   id: T;
   label: string;
-  icon: LucideIcon;
+  icon: Icone;
   /** Consecutive tools sharing a group render together; a divider separates groups. */
   group?: string;
   /** Atalho de teclado (mostrado no tooltip). */
@@ -89,7 +89,7 @@ export function ToolRail<T extends string>({
                       isActive ? "bg-acc2 text-zinc-950 shadow-md shadow-acc2/20" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
                     )}
                   >
-                    <Icon size={17} strokeWidth={2} />
+                    <Icon size={17} />
                   </button>
                 </Tooltip>
               );

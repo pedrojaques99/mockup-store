@@ -15,7 +15,7 @@
  * gritar, e o verde continua significando "clique aqui".
  */
 import { useEffect, useRef, useState } from "react";
-import { LogIn, LogOut, User } from "lucide-react";
+import { LogIn, LogOut, User } from "@/components/icons";
 
 interface MeUser { id: string; email?: string; name?: string }
 

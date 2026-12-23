@@ -6,7 +6,7 @@
  * edição (no Render some — o canvas já é o resultado). Mata a dúvida "o que estou
  * vendo / editando agora".
  */
-import type { LucideIcon } from "lucide-react";
+import type { Icone } from "@/components/icons";
 
 export function CanvasContextChip({
   icon: Icon,
@@ -14,7 +14,7 @@ export function CanvasContextChip({
   sublabel,
   tone = "acc2",
 }: {
-  icon: LucideIcon;
+  icon: Icone;
   label: string;
   sublabel?: string;
   tone?: "acc2" | "acc" | "violet" | "amber";

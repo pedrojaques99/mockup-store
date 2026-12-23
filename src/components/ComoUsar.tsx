@@ -14,7 +14,7 @@
  * botão de interrogação do header, que é onde as pessoas procuram.
  */
 import { useEffect, useState } from "react";
-import { HelpCircle, MousePointerClick, ImageDown, Download, Camera } from "lucide-react";
+import { HelpCircle, MousePointerClick, ImageDown, Download, Camera } from "@/components/icons";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/Dialog";
 

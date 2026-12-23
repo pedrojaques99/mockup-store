@@ -1,7 +1,7 @@
 "use client";
 
 /** UpscalePanel — aumenta foto ou arte. Bicubic (local, grátis) ou Visant (crédito). */
-import { Scaling, Loader2, ZoomIn, Image as ImageIcon, Palette } from "lucide-react";
+import { Scaling, Loader2, ZoomIn, Image as ImageIcon, Palette } from "@/components/icons";
 import { Segmented } from "@/components/ui/Segmented";
 
 /** Opção de Segmented com ícone comunicativo + texto. */

@@ -16,7 +16,7 @@
  * face fica com o placeholder). O `findIndex` abaixo aceita os dois porque
  * PSD antigo do acervo não tem `path`, mas a ordem importa.
  */
-import { Layers, ChevronDown, Image as ImageIcon } from "lucide-react";
+import { Layers, ChevronDown, Image as ImageIcon } from "@/components/icons";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import type { PsdInfo, Face, ArtSlot } from "./types";
 

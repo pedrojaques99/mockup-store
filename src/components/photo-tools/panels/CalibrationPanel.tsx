@@ -11,7 +11,7 @@
  * /calibrate completo numa aba nova quando o usuário precisa esculpir.
  */
 import { useEffect, useState } from "react";
-import { Loader2, Download, Upload as UploadIcon, ExternalLink, CheckCircle2, Scan, Waves, Cpu } from "lucide-react";
+import { Loader2, Download, Upload as UploadIcon, ExternalLink, CheckCircle2, Scan, Waves, Cpu } from "@/components/icons";
 import type { SceneAnalysis } from "@/lib/scene-classify";
 import { useDocField, useEditorDoc } from "@/stores/editorDoc";
 import { meshIsWarped } from "@/lib/mesh-core";

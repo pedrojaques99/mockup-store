@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, CornerLeftUp, HardDrive, Folder, Loader2 } from "lucide-react";
+import { ChevronRight, CornerLeftUp, HardDrive, Folder, Loader2 } from "@/components/icons";
 import { motion } from "motion/react";
 import { transitions } from "@/lib/motion";
 import { readError } from "@/lib/http-error";
