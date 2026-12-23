@@ -3,10 +3,12 @@
 /** Galeria das cenas 3D: as desta máquina e as que dá para baixar, uma a uma. Soltar uma arte mostra a arte em todas as baixadas. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, HardDriveDownload, ImagePlus, Loader2, X } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ArrowLeft, Download, HardDriveDownload, ImagePlus, Loader2, Search, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { baixa, fotografa } from "@/lib/cenas-3d/aplica";
+import { nomeDoTema, procura, temaDe, TEMAS } from "@/lib/cenas-3d/busca";
 import { enquadreInicial, lerArte, type Arte } from "@/lib/cenas-3d/enquadre";
 import { retoma } from "@/lib/cenas-3d/guarda";
 import { compactaCenas } from "@/lib/cenas-3d/pacote";
@@ -18,7 +20,6 @@ import { cn } from "@/lib/utils";
 const temArte = (c: Cena3D, artes: object) => c.areas.some((a) => `${c.cena}/${a.id}` in artes);
 
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(b / 1e6)} MB`);
-const BAIXADAS = "Baixadas";
 
 /** Um cartão da lista: cena desta máquina, cena que falta, ou as duas coisas quando há versão nova. */
 interface Cartao { id: string; titulo: string; angulo: string; ordem: number; grupo: string; areas: string[]; capa: string; pronta: boolean; baixar?: CenaParaBaixar }
@@ -42,7 +43,13 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
     for (const c of cenas) m.set(c.id, { id: c.id, titulo: c.titulo, angulo: c.angulo, ordem: c.ordem, grupo: c.grupo, areas: c.areas.filter((a) => ehArte(a) && !a.some).map((a) => a.nome), capa: String(c.v), pronta: true, baixar: m.get(c.id)?.baixar });
     return [...m.values()].sort((a, b) => a.grupo.localeCompare(b.grupo) || a.titulo.localeCompare(b.titulo) || a.ordem - b.ordem);
   }, [cenas, faltam, novas]);
-  const [grupo, setGrupo] = useState<string | null>(null);
+  // Busca e tema moram na URL: voltar de uma cena, recarregar e mandar o link abrem a mesma lista.
+  const params = useSearchParams(), pathname = usePathname(), q = params.get("q") ?? "", tema = params.get("tema") ?? "", soBaixadas = params.has("baixadas");
+  const muda = (troca: Record<string, string>) => {
+    const u = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(troca)) if (v) u.set(k, v); else u.delete(k);
+    window.history.replaceState(null, "", u.size ? `${pathname}?${u}` : pathname);
+  };
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [fazendo, setFazendo] = useState<string | null>(null);
   const [baixando, setBaixando] = useState<string | null>(null);
@@ -51,8 +58,15 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
   const arquivo = useRef<HTMLInputElement>(null), corta = useRef<AbortController | null>(null), urls = useRef<string[]>([]);
   const lista = useRef<Cena3D[]>([]), feitas = useRef(new Set<string>()), ultima = useRef<Arte | null>(null), retomou = useRef(false);
   const artes = useCenas3D((s) => s.artes);
-  const grupos = [...new Set(cartoes.map((c) => c.grupo))];
-  const vistos = cartoes.filter((c) => !grupo || (grupo === BAIXADAS ? c.pronta : c.grupo === grupo)), ids = new Set(vistos.map((c) => c.id));
+  const achados = useMemo(() => procura(cartoes, q).filter((c) => !soBaixadas || c.pronta), [cartoes, q, soBaixadas]);
+  // A contagem segue a busca: o tema diz quanto rende antes do clique.
+  const temas = useMemo(() => {
+    const m = new Map<string, { slug: string; nome: string; n: number }>();
+    for (const c of achados) { const slug = temaDe(c.grupo), t = m.get(slug); if (t) t.n++; else m.set(slug, { slug, nome: nomeDoTema(slug, c.grupo), n: 1 }); }
+    const ordem = (x: string) => { const i = TEMAS.findIndex((t) => t.slug === x); return i < 0 ? 99 : i; };
+    return [...m.values()].sort((a, b) => ordem(a.slug) - ordem(b.slug));
+  }, [achados]);
+  const vistos = tema ? achados.filter((c) => temaDe(c.grupo) === tema) : achados, ids = new Set(vistos.map((c) => c.id));
   const comArte = cenas.filter((c) => ids.has(c.id) && temArte(c, artes));
   const aBaixar = vistos.flatMap((c) => (c.baixar && !fila.includes(c.id) ? [c.baixar] : []));
 
@@ -119,11 +133,10 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
           <header className="sticky top-0 z-10 min-h-14 border-b border-neutral-900 bg-neutral-950 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
             <Link href="/" aria-label="Voltar para a Store" className="p-2 -ml-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-ui"><ArrowLeft className="w-4 h-4" /></Link>
             <h1 className="text-sm font-medium shrink-0">Cenas 3D</h1>
-            <nav aria-label="Filtrar por tipo" className="flex flex-wrap gap-1 max-md:order-last max-md:w-full">
-              {[null, ...(cenas.length && cartoes.some((c) => !c.pronta) ? [BAIXADAS] : []), ...grupos].map((g) => (
-                <button key={g ?? "todas"} type="button" aria-pressed={grupo === g} onClick={() => setGrupo(g)} className={cn("px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-ui press", grupo === g ? "bg-neutral-100 text-neutral-950" : "text-neutral-400 hover:text-white hover:bg-white/5")}>{g ?? "Todas"}</button>
-              ))}
-            </nav>
+            <div className="relative flex-1 min-w-48 max-w-md max-md:order-last max-md:basis-full max-md:max-w-none">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden />
+              <input type="search" enterKeyHint="search" autoComplete="off" value={q} onChange={(e) => muda({ q: e.target.value })} aria-label="Buscar cena" placeholder="Busque por garrafa, fachada, crachá" className="h-11 w-full rounded-lg bg-white/5 pl-9 pr-3 text-base text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acc md:h-9 md:text-sm" />
+            </div>
             {cartoes.length > 0 && (
               <div className="ml-auto flex items-center gap-2">
                 {fila.length > 0
@@ -135,6 +148,12 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
                 <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif" className="sr-only" tabIndex={-1} aria-label="Arte para todas as cenas" onChange={(e) => { void recebe(e.target.files?.[0]); e.target.value = ""; }} />
               </div>
             )}
+            <nav aria-label="Filtrar por tema" className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto no-scrollbar px-4">
+              {[{ slug: "", nome: "Todas", n: achados.length }, ...temas].map((t) => (
+                <button key={t.slug} type="button" aria-pressed={tema === t.slug} onClick={() => muda({ tema: tema === t.slug ? "" : t.slug })} className={cn("h-11 shrink-0 rounded-lg px-3 text-xs whitespace-nowrap transition-ui press md:h-8", tema === t.slug ? "bg-neutral-100 text-neutral-950" : "text-neutral-300 hover:text-white hover:bg-white/5")}>{t.nome}<span className="ml-1.5 tabular-nums opacity-60">{t.n}</span></button>
+              ))}
+              {cenas.length > 0 && cartoes.some((c) => !c.pronta) && <button type="button" aria-pressed={soBaixadas} onClick={() => muda({ baixadas: soBaixadas ? "" : "1" })} className={cn("h-11 shrink-0 rounded-lg px-3 text-xs whitespace-nowrap transition-ui press md:h-8", soBaixadas ? "bg-neutral-100 text-neutral-950" : "text-neutral-300 hover:text-white hover:bg-white/5")}>Já baixadas</button>}
+            </nav>
           </header>
           {(aviso || erro) && <p role="alert" className="px-4 pt-3 text-xs text-rose-300">{aviso || erro}</p>}
           {cartoes.length > 0 && cenas.length === 0 && <p className="px-4 pt-4 text-xs text-neutral-400">Nenhuma cena ocupa espaço ainda. Baixe só as que for usar; depois elas abrem sem internet.</p>}
@@ -142,6 +161,11 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
             <div className="max-w-md mx-auto py-24 px-6 text-center space-y-2">
               <p className="text-sm">{semCatalogo ? "Não deu para buscar a lista de cenas." : "Nenhuma cena publicada ainda."}</p>
               {semCatalogo && <p className="text-xs text-neutral-400">Confira a internet e recarregue a página. As cenas que você baixar depois abrem sem internet.</p>}
+            </div>
+          ) : vistos.length === 0 ? (
+            <div className="px-4 py-16 space-y-4">
+              <p className="text-sm">{q ? `Nada para “${q}”${tema || soBaixadas ? " com esse filtro" : ""}.` : "Nenhuma cena com esse filtro."}</p>
+              <IconButton icon={X} label="Limpar busca e filtros" text="Ver todas" onClick={() => muda({ q: "", tema: "", baixadas: "" })} />
             </div>
           ) : (
             <ul className="p-4 grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))]">
