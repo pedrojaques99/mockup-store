@@ -7,10 +7,18 @@
  * sessão Visant. Sem cookie → contribui só pro `_global`.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { podeChamarApi } from "@/lib/requisicao-local";
 
 const COOKIE_UID = "vauth_uid";
 
 export function middleware(req: NextRequest) {
+  // As rotas leem e gravam arquivo desta máquina: só a tela do próprio app chama.
+  // Para usar de outro aparelho da rede, MOCKUP_STORE_REDE=1.
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/") && !podeChamarApi(pathname, req.headers)) {
+    return NextResponse.json({ error: "Só funciona com o app aberto nesta máquina." }, { status: 403 });
+  }
+
   const raw = req.cookies.get(COOKIE_UID)?.value;
   if (!raw) return NextResponse.next();
   let uid: string | undefined;
