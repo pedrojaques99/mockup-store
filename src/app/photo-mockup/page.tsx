@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Upload, Loader2, AlertTriangle, CheckCircle2, RefreshCw,
   Eye, Wand2, Camera, X, Lightbulb, Keyboard, Save, FolderOpen,
-} from "lucide-react";
+} from "@/components/icons";
 import ZoomPanViewer from "@/components/ZoomPanViewer";
 import SegmentCanvas from "@/components/SegmentCanvas";
 import PenMaskCanvas from "@/components/PenMaskCanvas";
@@ -44,7 +44,7 @@ import { packProject, unpackProject } from "@/lib/project-file";
 import { saveSession, loadSession, clearSession } from "@/stores/photoSession";
 import { runAiOp, AiOpError } from "@/lib/ai-op";
 import { Toaster, toast } from "sonner";
-import { Undo2, Redo2 } from "lucide-react";
+import { Undo2, Redo2 } from "@/components/icons";
 import { BoxyMark } from "@/components/BoxyMark";
 import { ACC, ACC2, ACC2_RGB } from "@/lib/brand";
 

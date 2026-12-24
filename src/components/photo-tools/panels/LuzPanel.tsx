@@ -10,7 +10,7 @@
  */
 import { Select } from "@/components/ui/Select";
 import { useRef, useState } from "react";
-import { ImagePlus, Eye, RotateCcw, X, Crop, Frame, ChevronRight, Sliders } from "lucide-react";
+import { ImagePlus, Eye, RotateCcw, X, Crop, Frame, ChevronRight, Sliders } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Slider } from "@/components/ui/Slider";
 import { IconButton } from "@/components/ui/IconButton";

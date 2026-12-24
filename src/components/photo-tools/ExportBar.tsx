@@ -6,7 +6,7 @@
  * Substitui o antigo "Salvar PNG". Reusa Segmented do design system.
  */
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "@/components/icons";
 import { toast } from "sonner";
 import { Segmented } from "@/components/ui/Segmented";
 

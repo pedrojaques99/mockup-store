@@ -6,7 +6,7 @@
  * idênticas às pills manuais (alvos da máscara, abas da Luz) → mesma altura em todo
  * lugar. Comunicativo via tooltip.
  */
-import type { LucideIcon } from "lucide-react";
+import type { Icone } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { IconButtonVariant } from "@/components/ui/IconButton";
@@ -24,7 +24,7 @@ export interface IconSegOption<T extends string> {
   value: T;
   /** Tooltip + aria-label. */
   label: string;
-  icon: LucideIcon;
+  icon: Icone;
   /** Variante do estado ativo desta opção (default herda do grupo). */
   variant?: IconButtonVariant;
 }

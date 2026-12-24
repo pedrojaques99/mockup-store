@@ -28,7 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FolderOpen, KeyRound, Server, Plus, Trash2, Check, Loader2, AlertTriangle,
   Database, HardDrive, ExternalLink, UserRound, LogOut, Copy, Wrench,
-} from "lucide-react";
+} from "@/components/icons";
 import { readError } from "@/lib/http-error";
 import { Segmented } from "@/components/ui/Segmented";
 

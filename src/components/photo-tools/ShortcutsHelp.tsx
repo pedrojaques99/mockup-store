@@ -5,7 +5,7 @@
  * Ferramentas vêm do registry (SSoT) → nunca desatualiza. Skin Boxy (zinc/acc2).
  */
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
-import { X, Keyboard } from "lucide-react";
+import { X, Keyboard } from "@/components/icons";
 import { PHOTO_TOOLS } from "@/components/photo-tools/registry";
 
 function Row({ keys, desc }: { keys: string[]; desc: string }) {

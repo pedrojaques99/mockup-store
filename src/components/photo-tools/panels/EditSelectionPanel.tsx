@@ -7,7 +7,7 @@
  * (IconButton/IconSegmented): Pincel (pintar/apagar) ou Objeto, desfazer/limpar,
  * concluir. Dirige o MESMO estado/handlers do useMaskEditor roteados pro aiedit.
  */
-import { Loader2, Paintbrush, Lasso, MousePointerClick, Plus, Minus, Undo2, Trash2, Check } from "lucide-react";
+import { Loader2, Paintbrush, Lasso, MousePointerClick, Plus, Minus, Undo2, Trash2, Check } from "@/components/icons";
 import { Slider } from "@/components/ui/Slider";
 import { IconButton } from "@/components/ui/IconButton";
 import { IconSegmented } from "@/components/ui/IconSegmented";

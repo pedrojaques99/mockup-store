@@ -6,7 +6,7 @@
  * map, and AI enhance. All sliders use the shared <Slider>; presets come from the
  * shared looks module. State lives in the page and is passed in (SSoT).
  */
-import { Sliders, Wand2, ChevronRight, RefreshCw, CheckCircle2, Loader2, AlertTriangle, Eye } from "lucide-react";
+import { Sliders, Wand2, ChevronRight, RefreshCw, CheckCircle2, Loader2, AlertTriangle, Eye } from "@/components/icons";
 import ArtFramePanel from "@/components/ArtFramePanel";
 import { ArtDropZone } from "@/components/photo-tools/ArtDropZone";
 import { ExportBar } from "@/components/photo-tools/ExportBar";

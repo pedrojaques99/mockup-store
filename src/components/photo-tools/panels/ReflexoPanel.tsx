@@ -1,7 +1,7 @@
 "use client";
 
 /** ReflexoPanel — paint where the art should reflect (wet floor / glass). */
-import { Paintbrush, Eraser, Trash2 } from "lucide-react";
+import { Paintbrush, Eraser, Trash2 } from "@/components/icons";
 import { Slider } from "@/components/ui/Slider";
 import { IconButton } from "@/components/ui/IconButton";
 import { IconSegmented } from "@/components/ui/IconSegmented";

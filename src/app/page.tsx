@@ -52,7 +52,7 @@ import {
   ScanSearch,
   ListPlus,
   Pencil,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   DEFAULT_FRAME,
   type FrameConfig,

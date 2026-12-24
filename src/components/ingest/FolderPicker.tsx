@@ -11,7 +11,7 @@ import {
   FolderSearch,
   MonitorUp,
   CloudOff,
-} from "lucide-react";
+} from "@/components/icons";
 import { motion } from "motion/react";
 import { transitions } from "@/lib/motion";
 import { FolderBrowser } from "./FolderBrowser";

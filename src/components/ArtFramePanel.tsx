@@ -15,7 +15,7 @@
  * controles) e o recorte abre sob demanda, então sobra uma superfície grande só.
  */
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Crop, Pencil, Shrink, Scaling, X, SlidersHorizontal, Crosshair, RotateCcw } from "lucide-react";
+import { ArrowRight, Crop, Pencil, Shrink, Scaling, X, SlidersHorizontal, Crosshair, RotateCcw } from "@/components/icons";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { ColorPicker } from "@/components/ui/ColorPicker";

@@ -7,7 +7,7 @@
  * Replaces react-zoom-pan-pinch (whose sizing model fought our layout).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize } from "@/components/icons";
 import { ViewerZoomContext, wheelZoomFactor } from "./viewer-zoom";
 import { ACC2 } from "@/lib/brand";
 

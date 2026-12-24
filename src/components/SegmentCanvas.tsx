@@ -10,7 +10,7 @@
  *             guided-filter matte + feather on apply.
  */
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import MagicWand from "magic-wand-tool";
 import { useViewerZoom } from "@/components/viewer-zoom";
 import { refineAlphaGuided } from "@/lib/guided-filter";

@@ -7,7 +7,7 @@
  * SAM são instrumentos: TODOS pintam na MESMA máscara do alvo ativo. A seleção da
  * edição (aiedit) tem painel próprio (EditSelectionPanel) — aqui só surface/occluder.
  */
-import { Loader2, Plus, Minus, Undo2, FlipHorizontal2, Trash2, PenTool, Paintbrush, Wand2, MousePointerClick, Layers, Radio, Eye, Contrast } from "lucide-react";
+import { Loader2, Plus, Minus, Undo2, FlipHorizontal2, Trash2, PenTool, Paintbrush, Wand2, MousePointerClick, Layers, Radio, Eye, Contrast } from "@/components/icons";
 import { Slider } from "@/components/ui/Slider";
 import { IconButton } from "@/components/ui/IconButton";
 import { IconSegmented } from "@/components/ui/IconSegmented";

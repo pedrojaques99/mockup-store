@@ -2,7 +2,7 @@
  * SSoT for the photo-mockup tool set. The rail, keyboard map, and panels all
  * derive from this list — add a tool here and wire its panel branch, nothing else.
  */
-import { Frame, Lasso, Droplets, ImageIcon, Sun, Crop, Scaling, Wand2, Grid3x3 } from "lucide-react";
+import { Frame, Lasso, Droplets, ImageIcon, Sun, Crop, Scaling, Wand2, Grid3x3 } from "@/components/icons";
 import type { RailTool } from "./ToolRail";
 
 export type PhotoTool = "corners" | "mask" | "reflect" | "luz" | "aiedit" | "crop" | "upscale" | "calibrate" | "render";

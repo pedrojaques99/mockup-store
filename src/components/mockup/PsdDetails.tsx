@@ -14,7 +14,7 @@
  * da página — a página guardava um `useState` que só esta caixa lia.
  */
 import { useState } from "react";
-import { Terminal } from "lucide-react";
+import { Terminal } from "@/components/icons";
 import { dec } from "@/lib/utils";
 import type { PsdInfo } from "./types";
 

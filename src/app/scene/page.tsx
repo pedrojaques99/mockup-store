@@ -3,7 +3,7 @@
 import { Select } from "@/components/ui/Select";
 import { useState, useCallback, useRef } from "react";
 import type { SceneDoc } from "@visant/psd-engine";
-import { Upload, ImageIcon, Loader2, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { Upload, ImageIcon, Loader2, AlertTriangle, CheckCircle2, RefreshCw } from "@/components/icons";
 import { fetchJSON, toBase64File } from "@/lib/photo-mockup-io";
 import { readError } from "@/lib/http-error";
 

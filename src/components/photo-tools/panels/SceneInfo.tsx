@@ -1,7 +1,7 @@
 "use client";
 
 /** SceneInfo — scene thumbnail + surface type + re-detect. Shared across tools. */
-import { Zap, Loader2 } from "lucide-react";
+import { Zap, Loader2 } from "@/components/icons";
 
 export interface SceneInfoProps {
   photoUrl: string | null;

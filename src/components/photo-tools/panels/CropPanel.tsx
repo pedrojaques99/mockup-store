@@ -2,7 +2,7 @@
 
 /** CropPanel — moldura livre (8 alças) estilo Photoshop. Proporção opcional,
  *  reset, e expansão por IA quando a moldura passa da imagem. Reusa Segmented. */
-import { Crop as CropIcon, Loader2, Expand, Maximize, RotateCcw } from "lucide-react";
+import { Crop as CropIcon, Loader2, Expand, Maximize, RotateCcw } from "@/components/icons";
 import { Segmented } from "@/components/ui/Segmented";
 
 export type CropAspect = "free" | "1:1" | "16:9" | "4:5";
