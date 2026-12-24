@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import Image from "next/image";
+import { daMaquina } from "@/lib/imagem-local";
 import Link from "next/link";
 import ArtFramePanel, { ArtCropSurface } from "@/components/ArtFramePanel";
 import { dec } from "@/lib/utils";
@@ -189,6 +190,7 @@ function MockupCardImpl({
         {hasImage ? (
           <Image
             src={mockup.referenceImageUrl}
+            {...daMaquina(mockup.referenceImageUrl)}
             alt={mockup.name}
             fill
             className="object-cover"
@@ -451,6 +453,7 @@ function SuggestionCard({
         {ref.referenceImageUrl ? (
           <Image 
             src={ref.referenceImageUrl} 
+            {...daMaquina(ref.referenceImageUrl)}
             alt={ref.name} 
             fill 
             className="object-cover"
@@ -4056,7 +4059,7 @@ export default function Home() {
                     {/* `priority` saiu: esta imagem só existe com o drawer aberto, ou
                         seja nunca é o LCP — e `priority` fora do LCP tira banda de quem
                         é. */}
-                    <Image src={selected.referenceImageUrl} alt={selected.name} fill className="object-contain" />
+                    <Image src={selected.referenceImageUrl} {...daMaquina(selected.referenceImageUrl)} alt={selected.name} fill className="object-contain" />
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 opacity-0 group-hover/preview:opacity-100 transition-opacity [transition-duration:var(--dur-base)] bg-black/50">
                       <Upload className="w-6 h-6 text-white" />
                       <span className="text-[11px] font-bold text-white">Adicionar arte</span>

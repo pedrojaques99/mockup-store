@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "child_process";
 import { existsSync, statSync } from "fs";
 
+const ABRE = /\.(ps[db]|psdt|blend|png|jpe?g|webp|tiff?|avif|svg|zip|json)$/i;
+
 export async function POST(req: NextRequest) {
   const { path, mode } = await req.json();
   if (!path || typeof path !== "string") {
@@ -24,6 +26,11 @@ export async function POST(req: NextRequest) {
   // arquivo tem de existir. `execFile` (sem shell) fecha o resto.
   if (/["'`&|<>^\n\r]/.test(normalized)) {
     return NextResponse.json({ error: "caminho inválido" }, { status: 400 });
+  }
+  // Caminho de rede (`\\\\servidor`) mandaria a senha do Windows para fora, e abrir
+  // um `.exe` ou `.bat` é executar: só o que o app mostra.
+  if (normalized.startsWith("\\\\") || !ABRE.test(normalized)) {
+    return NextResponse.json({ error: "tipo de arquivo não aceito" }, { status: 415 });
   }
   if (!existsSync(normalized) || !statSync(normalized).isFile()) {
     return NextResponse.json({ error: "arquivo não encontrado" }, { status: 404 });

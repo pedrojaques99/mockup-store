@@ -4,7 +4,8 @@ import { existsSync } from "fs";
 
 export async function GET(req: NextRequest) {
   const filePath = req.nextUrl.searchParams.get("path");
-  if (!filePath || filePath.includes("..")) {
+  // Só PSD: aceitando qualquer arquivo, dava para ler o `.env.local`.
+  if (!filePath || filePath.includes("..") || /^[\\/]{2}/.test(filePath) || !/\.ps[db]$/i.test(filePath)) {
     return NextResponse.json({ error: "invalid path" }, { status: 400 });
   }
 

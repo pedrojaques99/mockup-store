@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { existsSync } from "fs";
 import { join, basename } from "path";
+import sharp from "sharp";
 import { resolveDir, UPLOAD_DIR, NEW_MOCKUPS_DIR } from "@/lib/quad-store";
 
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
+const EXTENSAO = /\.(jpe?g|png|webp)$/i;
 
 /**
  * Recebe imagens (drag/drop ou seletor) e salva na pasta de destino.
@@ -26,8 +28,12 @@ export async function POST(req: NextRequest) {
   const saved: string[] = [];
   for (const file of files) {
     if (!ALLOWED.includes(file.type)) continue;
-    const name = basename(file.name).replace(/[/\\]/g, "_");
-    await writeFile(join(dir, name), Buffer.from(await file.arrayBuffer()));
+    const name = basename(file.name).replace(/[/\\:]/g, "_");
+    if (!EXTENSAO.test(name)) continue;
+    const bytes = Buffer.from(await file.arrayBuffer());
+    // O tipo é o navegador que declara; quem diz se é imagem são os bytes.
+    if (!(await sharp(bytes).metadata().catch(() => null))) continue;
+    await writeFile(join(dir, name), bytes);
     saved.push(name);
   }
 
