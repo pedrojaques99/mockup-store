@@ -42,6 +42,10 @@ export function requisicaoLocal(headers: Headers): boolean {
  * `Host`, quem pediu não foi a tela do app.
  */
 export function origemDeFora(headers: Headers): boolean {
+  // GET de `<img>`, `<script>` e link não leva `Origin`; o `Sec-Fetch-Site` vai
+  // em todos, e página nenhuma consegue falsificar.
+  const site = headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return true;
   const origem = headers.get("origin");
   if (!origem) return false;
   try {
@@ -51,9 +55,30 @@ export function origemDeFora(headers: Headers): boolean {
   }
 }
 
+/**
+ * Na rede, só por IP ou nome de máquina (`estudio`, `estudio.local`). Um domínio
+ * apontado para o IP daqui faria o navegador tratar o site de fora como o app.
+ */
+function hostDaRede(headers: Headers): boolean {
+  const host = (headers.get("host") ?? "").trim().toLowerCase().replace(/:\d+$/, "");
+  return /^\[[0-9a-f:.]+\]$/.test(host) || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^[a-z0-9-]+(\.local)?$/.test(host);
+}
+
+/**
+ * Abrir uma pasta de rede faz o Windows se apresentar ao servidor. Pedido pela tela
+ * do app, é a pasta de quem usa; sem a marca do navegador, não dá para saber.
+ */
+export function caminhoDeRedeSuspeito(params: URLSearchParams, headers: Headers): boolean {
+  if (headers.get("sec-fetch-site") === "same-origin") return false;
+  return ["path", "dir"].some((k) => params.getAll(k).some((v) => /^\s*[\\/]{2}/.test(v)));
+}
+
+/** Volta do login da Visant: é o único GET que chega de outro site por projeto. */
+const VOLTA_DO_LOGIN = "/api/auth/visant/callback";
+
 /** Quem pode chamar `/api`. A API de agente fica de fora do Host: ela exige chave. */
 export function podeChamarApi(caminho: string, headers: Headers, rede = process.env.MOCKUP_STORE_REDE === "1"): boolean {
   if (caminho.startsWith("/api/agent/")) return true;
-  if (origemDeFora(headers)) return false;
-  return rede || requisicaoLocal(headers);
+  if (caminho !== VOLTA_DO_LOGIN && origemDeFora(headers)) return false;
+  return requisicaoLocal(headers) || (rede && hostDaRede(headers));
 }
