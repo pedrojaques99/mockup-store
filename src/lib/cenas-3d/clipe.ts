@@ -6,7 +6,7 @@
  *   pixel = preta + soma · arte
  * As duas metades vão numa curva que cabe em 8 bits (`k`), e aqui voltam a ser luz.
  */
-import { FIEL_N, type Motor } from "./motor";
+import { FIEL_N, SobeQuadro, type Motor } from "./motor";
 import type { Cena3D } from "./tipos";
 
 export interface QuadroClipe { h: number[]; /** Desfoque da peça, em pixels. */ coc: number }
@@ -40,11 +40,24 @@ void main(){
 
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
-/** Baixa a câmera 3D da cena inteira de uma vez: 2 a 4 s de vídeo, que a prévia e o MP4 dividem. */
-export async function pegaClipe(c: Cena3D, sinal?: AbortSignal): Promise<{ info: ClipeInfo; filme: Blob }> {
-  const [i, f] = await Promise.all(["clipe.json", "clipe.mp4"].map((a) => fetch(`/api/cenas-3d/${c.id}/${a}?v=${c.v ?? 0}`, { signal: sinal })));
-  if (!i.ok || !f.ok) throw new Error("Não consegui abrir a câmera 3D desta cena.");
-  return { info: await i.json(), filme: await f.blob() };
+let guardado: { chave: string; filme: Promise<{ info: ClipeInfo; filme: Blob }> } | undefined;
+/** Baixa a câmera 3D inteira de uma vez, e guarda a última: a prévia e o MP4 dividem o mesmo filme. */
+export function pegaClipe(c: Cena3D) {
+  const chave = `${c.id}?v=${c.clipe ?? 0}`;
+  if (guardado?.chave === chave) return guardado.filme;
+  const filme = (async () => {
+    try {
+      const [i, f] = await Promise.all(["clipe.json", "clipe.mp4"].map((a) => fetch(`/api/cenas-3d/${c.id}/${a}?v=${c.clipe ?? 0}`)));
+      if (!i.ok || !f.ok) throw 0;
+      return { info: (await i.json()) as ClipeInfo, filme: await f.blob() };
+    } catch {
+      // Erro não fica guardado: tentar de novo baixa de novo.
+      if (guardado?.chave === chave) guardado = undefined;
+      throw new Error("Não consegui baixar a câmera 3D desta cena. Confira a conexão e tente de novo.");
+    }
+  })();
+  guardado = { chave, filme };
+  return filme;
 }
 
 export class Clipe {
@@ -52,6 +65,7 @@ export class Clipe {
   private gl: WebGL2RenderingContext;
   private p: WebGLProgram;
   private t: Record<string, WebGLTexture> = {};
+  private quadro?: SobeQuadro;
   constructor(readonly info: ClipeInfo, m: Motor) {
     this.tela.width = info.w; this.tela.height = info.h;
     const gl = this.tela.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, alpha: false });
@@ -73,9 +87,13 @@ export class Clipe {
     const { gl } = this;
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(tipo, p, v);
   }
-  poeArte(img: HTMLCanvasElement) {
+  get perdido() { return this.gl.isContextLost(); }
+  poeArte(img: HTMLCanvasElement, quadro = false) {
     const { gl } = this;
-    this.liga("arte", gl.TEXTURE_2D); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); this.filtra(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR);
+    this.liga("arte", gl.TEXTURE_2D);
+    if (quadro) (this.quadro ??= new SobeQuadro(gl)).poe(this.t.arte, 1, img, this.p);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D); this.filtra(gl.TEXTURE_2D, gl.LINEAR_MIPMAP_LINEAR);
     const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 16);
   }
   desenha(quadro: TexImageSource, i: number, op: { fiel: number; grao: number; entra: number; vazio: number[] }) {
@@ -85,5 +103,5 @@ export class Clipe {
     gl.uniform4f(this.u("entra"), lin(op.vazio[0]), lin(op.vazio[1]), lin(op.vazio[2]), op.entra);
     gl.viewport(0, 0, this.info.w, this.info.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  fecha() { Object.values(this.t).forEach((t) => this.gl.deleteTexture(t)); this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+  fecha() { this.quadro?.fecha(); Object.values(this.t).forEach((t) => this.gl.deleteTexture(t)); this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }

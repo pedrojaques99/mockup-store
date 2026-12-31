@@ -25,6 +25,8 @@ import { useCenas3D } from "@/stores/cenas-3d";
 import { cn } from "@/lib/utils";
 
 const TITULO = "text-[11px] pointer-coarse:text-sm font-medium text-neutral-300";
+/** Quem pediu menos movimento ao sistema toca a prévia quando quiser. */
+const calmo = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ABAS = [{ value: "arte", label: "Arte" }, { value: "cores", label: "Cores" }, { value: "acabamento", label: "Acabamento" }, { value: "video", label: "Vídeo" }] as const;
 const VERDE = "w-full h-10 pointer-coarse:h-12 rounded-lg bg-acc2 text-neutral-950 text-xs pointer-coarse:text-sm font-medium flex items-center justify-center gap-2 transition-ui press disabled:opacity-40";
 type Aba = (typeof ABAS)[number]["value"];
@@ -44,8 +46,11 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
   const [exportando, setExportando] = useState<string | null>(null);
   const [mov, setMov] = useState<Movimento>(MOVIMENTO), [tocando, setTocando] = useState(false);
   const gravando = useRef<AbortController | null>(null);
+  /** Quanto já gravou, em %. `aqui`: usa o motor da tela, que até acabar não recebe outra mudança. */
+  const [gravacao, setGravacao] = useState<{ pc: number; aqui: boolean } | null>(null);
   const [marcas, setMarcas] = useState<Marca[]>([]);
   const { artes, cores, fiel, grao, marca, poeArte, poeCor, muda } = useCenas3D();
+  const antes = useRef({ artes, cores, fiel, guia: true });
 
   const areasArte = useMemo(() => cena.areas.filter(ehArte), [cena]);
   const areasCor = useMemo(() => cena.areas.filter(ehCor), [cena]);
@@ -67,24 +72,26 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
     const caixa = palco.current!, tela = document.createElement("canvas"), corta = new AbortController();
     tela.className = "block w-full h-full rounded-lg"; tela.setAttribute("role", "img"); tela.setAttribute("aria-label", `${cena.titulo}, ${cena.angulo}`);
     caixa.replaceChildren(tela);
+    tela.addEventListener("webglcontextlost", () => { if (corta.signal.aborted) return; setPronto(false); setErro("A placa de vídeo parou de responder. Abra a cena de novo."); });
     Motor.abrir(cena, tela, { sinal: corta.signal, progresso: setProgresso })
-      .then((m) => { if (corta.signal.aborted) return m.fecha(); motor.current = m; aplica(m, true); setPronto(true); })
+      .then((m) => { if (corta.signal.aborted) return m.fecha(); motor.current = m; aplica(m, true); antes.current.guia = true; setPronto(true); })
       .catch((e) => { if (!corta.signal.aborted) setErro(e instanceof Error ? e.message : String(e)); });
     return () => { corta.abort(); motor.current?.fecha(); motor.current = null; tela.remove(); setPronto(false); setProgresso(0); setErro(null); };
   }, [cena, tentativa]);
 
   // Um desenho por quadro, por mais rápido que o slider ande. Só a área que mudou sobe de novo.
-  const antes = useRef({ artes, cores, fiel });
+  // Na prévia a área vazia perde o "Sua arte aqui", como no MP4.
+  const guia = !tocando, aqui = !!gravacao?.aqui;
   useEffect(() => {
-    if (!pronto) return;
+    if (!pronto || aqui) return;
     const q = requestAnimationFrame(() => {
       const a = antes.current, k = (id: string) => `${cena.cena}/${id}`;
-      const so = new Set(areasArte.filter((x) => (x.base && a.fiel !== fiel) || a.artes[k(x.id)] !== artes[k(x.id)] || (x.base && a.cores[k(x.base)] !== cores[k(x.base)])).map((x) => x.id));
-      antes.current = { artes, cores, fiel };
-      if (motor.current) aplica(motor.current, true, so);
+      const so = new Set(areasArte.filter((x) => (a.guia !== guia && !artes[k(x.id)]) || (x.base && a.fiel !== fiel) || a.artes[k(x.id)] !== artes[k(x.id)] || (x.base && a.cores[k(x.base)] !== cores[k(x.base)])).map((x) => x.id));
+      antes.current = { artes, cores, fiel, guia };
+      if (motor.current) aplica(motor.current, guia, so);
     });
     return () => cancelAnimationFrame(q);
-  }, [artes, cores, fiel, grao, pronto, areasArte, cena]);
+  }, [artes, cores, fiel, grao, pronto, areasArte, cena, guia, aqui]);
 
   const recebe = useCallback(async (fs: File[], alvo: string) => {
     const visiveis = areasArte.filter((a) => !a.some), i0 = Math.max(0, visiveis.findIndex((a) => a.id === alvo));
@@ -179,17 +186,21 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
   };
   const filma = async () => {
     const c = (gravando.current = new AbortController());
-    setAviso(null); setTocando(false); setExportando("Gravando 0%");
+    // Celular fica nas camadas de 1920: as de 3840 não cabem na memória dele.
+    const alto = !!cena.alto && !matchMedia("(pointer: coarse)").matches, usa = !alto && mov.camera !== "gira";
+    const conta = (nome: string, f: number) => { const pc = Math.round(f * 100); setExportando(`${nome} ${pc}%`); setGravacao((g) => (g?.pc === pc ? g : { pc, aqui: usa })); };
+    setAviso(null); setTocando(false); setExportando("Preparando"); setGravacao({ pc: 0, aqui: usa });
+    if (usa) antes.current.guia = false;
     try {
-      // Celular fica nas camadas de 1920: as de 3840 não cabem na memória dele.
-      const alto = !!cena.alto && !matchMedia("(pointer: coarse)").matches;
-      await entrega(await gravaMp4(cena, mov, area.id, { alto, sinal: c.signal, progresso: (f) => setExportando(`Gravando ${Math.round(f * 100)}%`) }), `${cena.id}-${mov.formato.replace(":", "x")}.mp4`);
-    } catch (e) { if (!c.signal.aborted) setAviso(e instanceof Error ? e.message : String(e)); } finally { gravando.current = null; setExportando(null); }
+      await entrega(await gravaMp4(cena, mov, area.id, { alto, motor: motor.current, sinal: c.signal, abrindo: (f) => conta("Preparando", f), progresso: (f) => conta("Gravando", f) }), `${cena.id}-${mov.formato.replace(":", "x")}.mp4`);
+    } catch (e) { if (!c.signal.aborted) setAviso(e instanceof Error ? e.message : String(e)); } finally { gravando.current = null; setExportando(null); setGravacao(null); }
   };
   useEffect(() => () => gravando.current?.abort(), []);
-  const paraPrevia = useCallback(() => { setTocando(false); if (motor.current) aplica(motor.current, true); }, []);
-  const trocaAba = (a: Aba) => { setAba(a); if (a === "video") setTocando(!exportando); else if (tocando) paraPrevia(); };
-  const noVideo = aba === "video", gravavel = exportando?.startsWith("Gravando");
+  const paraPrevia = useCallback(() => setTocando(false), []);
+  const caiuPrevia = useCallback((recado: string) => { setTocando(false); setAviso(recado); }, []);
+  const tocaPrevia = () => { setAviso(null); setTocando(true); };
+  const trocaAba = (a: Aba) => { setAba(a); if (a !== "video") paraPrevia(); else if (!exportando && !calmo()) tocaPrevia(); };
+  const noVideo = aba === "video";
   const gabarito = async (a: AreaArte) => { const t = tamanhoDaArte(a); baixa(await emBlob(compoe(a, null, null, undefined, true), "png"), `gabarito-${cena.cena}-${a.id}-${t.w}x${t.h}.png`); };
 
   const coresMarca = marcas.find((m) => m.id === marca)?.colors ?? [];
@@ -219,7 +230,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               <div ref={palco} onPointerDown={pega} onPointerMove={leva} onPointerCancel={(e) => { solta(e); arrasto.current = null; }}
                 onPointerUp={(e) => { if (solta(e)) return; const a = arrasto.current?.id ?? ponto(e); arrasto.current = null; if (!a) return; setEscolhida(a); if (!artes[chave(a)]) arquivo.current?.click(); }}
                 className={cn("absolute inset-0 touch-none transition-opacity", pronto ? "opacity-100" : "opacity-0")} />
-              {tocando && pronto && <Previa motor={motor} mov={mov} foco={area.id} fecha={paraPrevia} />}
+              {tocando && pronto && <Previa motor={motor} mov={mov} foco={area.id} fecha={paraPrevia} falhou={caiuPrevia} />}
               {!pronto && !erro && (
                 <div className="absolute inset-x-0 bottom-0 p-3 rounded-b-lg bg-gradient-to-t from-black/70 to-transparent">
                   <div className="h-1 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Abrindo a cena" aria-valuenow={Math.round(progresso * 100)}><div className="h-full bg-acc2 transition-[width]" style={{ width: `${progresso * 100}%` }} /></div>
@@ -227,7 +238,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               )}
               {erro && (
                 <div className="absolute inset-0 grid place-items-center rounded-lg bg-black/70 p-6 text-center">
-                  <div className="space-y-3"><p className="text-sm text-neutral-200">{erro}</p><IconButton icon={RotateCw} label="Tentar de novo" text="Tentar de novo" onClick={() => setTentativa((t) => t + 1)} className="mx-auto" /></div>
+                  <div className="space-y-3"><p className="text-sm text-neutral-200">{erro}</p><IconButton icon={RotateCw} label="Tentar de novo" text="Tentar de novo" onClick={() => { setAviso(null); setTentativa((t) => t + 1); }} className="mx-auto" /></div>
                 </div>
               )}
               {sobre && (
@@ -239,8 +250,8 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
           </main>
 
           <aside className="flex-1 lg:flex-none lg:w-[320px] min-h-0 border-t lg:border-t-0 lg:border-l border-neutral-900 flex flex-col">
-            <Segmented neutro className="lg:hidden shrink-0 px-4 pt-3" value={aba} onChange={trocaAba} options={[...ABAS]} />
-            <Segmented neutro className="max-lg:hidden shrink-0 px-4 pt-4" value={noVideo ? "video" : "arte"} onChange={trocaAba} options={[{ value: "arte", label: "Imagem" }, { value: "video", label: "Vídeo" }]} />
+            <Segmented neutro ariaLabel="Painel" className="lg:hidden shrink-0 px-4 pt-3" value={aba} onChange={trocaAba} options={[...ABAS]} />
+            <Segmented neutro ariaLabel="Painel" className="max-lg:hidden shrink-0 px-4 pt-4" value={noVideo ? "video" : "arte"} onChange={trocaAba} options={[{ value: "arte", label: "Imagem" }, { value: "video", label: "Vídeo" }]} />
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-6">
               <section className={cn("space-y-3", aba !== "arte" && "max-lg:hidden", noVideo && "lg:hidden")}>
                 <h2 className={cn(TITULO, "max-lg:sr-only")}>Arte</h2>
@@ -296,7 +307,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                 </div>
                 <Slider label="Grão de filme" value={Math.round(grao * 100)} min={0} max={100} suffix="%" defaultValue={30} onChange={(v) => muda({ grao: v / 100 })} />
               </section>
-              {noVideo && <PainelVideo tem3d={!!cena.clipe} mov={mov} muda={(p) => { setMov((m) => ({ ...m, ...p })); if (!exportando) setTocando(true); }} temArte={areasArte.some((a) => !a.some && artes[chave(a.id)])} />}
+              {noVideo && <PainelVideo tem3d={!!cena.clipe} mov={mov} muda={(p) => { setMov((m) => ({ ...m, ...p })); if (!exportando && (tocando || !calmo())) tocaPrevia(); }} temArte={areasArte.some((a) => !a.some && artes[chave(a.id)])} />}
               {cena.credito && <p className="text-[11px] text-neutral-500">Ao publicar, credite: {cena.credito}</p>}
             </div>
 
@@ -304,12 +315,13 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               {aviso && <p role="alert" className="text-[11px] text-rose-300">{aviso}</p>}
               {noVideo ? (
                 <>
+                  {gravacao && <div className="h-1 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Gravando o vídeo" aria-valuenow={gravacao.pc}><div className="h-full bg-acc2" style={{ width: `${gravacao.pc}%` }} /></div>}
                   <button type="button" disabled={!pronto || !!exportando} onClick={() => void filma()} className={VERDE}>
                     {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar MP4 ${SAIDA[mov.formato].join(" × ")}`}
                   </button>
-                  {gravavel
+                  {gravacao
                     ? <IconButton icon={X} label="Cancelar a gravação" text="Cancelar" onClick={() => gravando.current?.abort()} className="w-full" />
-                    : <IconButton icon={tocando ? Stop : Play} label={tocando ? "Parar a prévia" : "Ver a prévia"} text={tocando ? "Parar" : "Ver de novo"} disabled={!pronto || !!exportando} onClick={() => (tocando ? paraPrevia() : setTocando(true))} className="w-full" />}
+                    : <IconButton icon={tocando ? Stop : Play} label={tocando ? "Parar a prévia" : "Ver a prévia"} text={tocando ? "Parar" : "Ver a prévia"} disabled={!pronto || !!exportando} onClick={() => (tocando ? paraPrevia() : tocaPrevia())} className="w-full" />}
                 </>
               ) : (
                 <>
