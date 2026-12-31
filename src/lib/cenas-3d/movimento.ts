@@ -1,5 +1,5 @@
 /** O mockup em movimento: que recorte da cena e que ponto da arte aparecem em cada instante. Conta pura, igual na prévia e no MP4. */
-export type Camera = "parada" | "chega" | "afasta" | "passa";
+export type Camera = "parada" | "chega" | "afasta" | "passa" | "gira";
 export type ArteMove = "parada" | "entra" | "corre";
 export type Formato = "16:9" | "9:16" | "4:5" | "1:1";
 export interface Movimento {
@@ -23,6 +23,10 @@ export function recorte(m: Movimento, t: number, cena: { w: number; h: number },
   const x = lim(centro[0] + m.lado * 0.5 + corre - w / 2, 0, Math.max(0, 1 - w)), y = lim(centro[1] - h / 2, 0, Math.max(0, 1 - h));
   return { x, y, w, h };
 }
+
+export const quantos = (m: Movimento) => Math.round(m.segundos * FPS);
+/** O instante (0 a 1) do quadro `i`. Correndo, o último quadro não repete o primeiro: a volta emenda. */
+export const instante = (m: Movimento, i: number) => i / (quantos(m) - (m.arte === "corre" ? 0 : 1));
 
 /** Onde a arte está em `t`. A volta fecha no fim, então o vídeo emenda em repetição. */
 export function arteEm(m: Movimento, t: number) {

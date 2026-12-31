@@ -30,7 +30,7 @@ export interface Quadro {
   vazio: string;
 }
 
-const FIEL_N = 17;
+export const FIEL_N = 17;
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -116,6 +116,33 @@ void main(){
 }`;
 }
 
+/**
+ * Quadro de vídeo como arte. Subir uma tela direto em SRGB8 volta pela memória (75 ms em 3072);
+ * em RGBA8 é cópia dentro da placa, e um passe aqui grava a textura que os shaders leem.
+ */
+export class SobeQuadro {
+  private prog: WebGLProgram; private crua: WebGLTexture; private alvo: WebGLFramebuffer;
+  constructor(private gl: WebGL2RenderingContext) {
+    this.crua = gl.createTexture()!; this.alvo = gl.createFramebuffer()!; this.prog = gl.createProgram()!;
+    for (const [tipo, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; uniform highp sampler2D t; out vec4 o;
+void main(){ vec4 c=texelFetch(t, ivec2(gl_FragCoord.xy), 0); o=vec4(mix(c.rgb/12.92, pow((c.rgb+.055)/1.055, vec3(2.4)), step(.04045, c.rgb)), 1); }`]] as const) { const o = gl.createShader(tipo)!; gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(this.prog, o); }
+    gl.linkProgram(this.prog);
+  }
+  /** Grava `img` na textura `t`, que está ligada na unidade `u`, e devolve o programa de quem chamou. */
+  poe(t: WebGLTexture, u: number, img: HTMLCanvasElement, volta: WebGLProgram) {
+    const { gl } = this;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.alvo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.bindTexture(gl.TEXTURE_2D, this.crua); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.useProgram(this.prog); gl.uniform1i(gl.getUniformLocation(this.prog, "t"), u);
+    gl.viewport(0, 0, img.width, img.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(volta); gl.bindTexture(gl.TEXTURE_2D, t);
+  }
+  fecha() { this.gl.deleteTexture(this.crua); this.gl.deleteFramebuffer(this.alvo); this.gl.deleteProgram(this.prog); }
+}
+
 export class Motor {
   readonly cena: Cena3D;
   readonly tela: HTMLCanvasElement | OffscreenCanvas;
@@ -132,6 +159,7 @@ export class Motor {
   private cruas = new Set<string>();
   private mapas: Record<string, Uint16Array> = {};
   private morto = false;
+  private quadro?: SobeQuadro;
   private arte: AreaArte[];
 
   private constructor(cena: Cena3D, tela: HTMLCanvasElement | OffscreenCanvas) {
@@ -152,12 +180,19 @@ export class Motor {
     };
     if (op.alto) cena = { ...((await (await fetch(url("cena.json"), { signal: op.sinal })).json()) as Cena3D), v: cena.v };
     const m = new Motor(cena, tela);
-    const nomes = ["base.bin", "lut.bin", "mascara.bin", ...cena.areas.map((a) => `dif-${a.id}.bin`), ...m.arte.filter((a) => !a.some && !a.plano).map((a) => `uv-${a.id}.bin`)];
+    try { return await m.carrega(pega, op); }
+    // Desistiu ou caiu a rede: devolve o contexto, senão trocar de ângulo depressa gasta os 16.
+    catch (e) { m.fecha(); throw e; }
+  }
+
+  private async carrega(pega: (a: string) => Promise<Uint8Array>, op: { sinal?: AbortSignal; progresso?: (f: number) => void }) {
+    const { cena } = this;
+    const nomes = ["base.bin", "lut.bin", "mascara.bin", ...cena.areas.map((a) => `dif-${a.id}.bin`), ...this.arte.filter((a) => !a.some && !a.plano).map((a) => `uv-${a.id}.bin`)];
     let feitos = 0;
     const arq = new Map(await Promise.all(nomes.map(async (n) => { const b = await pega(n); op.progresso?.(++feitos / nomes.length); return [n, b] as const; })));
     op.sinal?.throwIfAborted();
-    m.monta(arq);
-    return m;
+    this.monta(arq);
+    return this;
   }
 
   private monta(arq: Map<string, Uint8Array>) {
@@ -321,20 +356,27 @@ export class Motor {
     return !a.some && !aj.cores[a.base ?? ""] && this.cena.areas.some((x) => x.id === a.base && x.tipo === "cor");
   }
 
-  /** Sobe a arte já enquadrada na proporção da área. `crua`: só o material da peça, sem compensar. */
-  poeArte(id: string, img: HTMLCanvasElement, crua = false) {
+  /** O navegador tomou a placa de volta (celular em segundo plano, memória): daqui em diante só sairia preto. */
+  get perdido() { return this.morto || this.gl.isContextLost(); }
+
+  /** Sobe a arte já enquadrada na proporção da área. `crua`: só o material da peça, sem compensar. `quadro`: é um quadro de vídeo. */
+  poeArte(id: string, img: HTMLCanvasElement, crua = false, quadro = false) {
     if (this.morto) return;
     this.cruas[crua ? "add" : "delete"](id);
     const { gl } = this, nome = `arte_${id}`;
     this.unidade(nome, gl.TEXTURE_2D);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    if (quadro) (this.quadro ??= new SobeQuadro(gl)).poe(this.tex.get(nome)!, this.un.get(nome)!, img, this.prog);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
     gl.generateMipmap(gl.TEXTURE_2D);
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     const an = gl.getExtension("EXT_texture_filter_anisotropic");
     if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 16);
     // Cor média: é o que a arte joga de luz rebatida em volta dela.
     const m = document.createElement("canvas"); m.width = m.height = 8;
-    const x = m.getContext("2d", { willReadFrequently: true })!; x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, 8, 8);
+    const x = m.getContext("2d", { willReadFrequently: true })!; x.imageSmoothingQuality = "high";
+    // No vídeo a redução fica na placa e só os 8x8 voltam: ler a folha inteira a cada quadro trava a tela.
+    if (quadro) { const p = document.createElement("canvas"); p.width = p.height = 8; const y = p.getContext("2d")!; y.imageSmoothingQuality = "high"; y.drawImage(img, 0, 0, 8, 8); img = p; }
+    x.drawImage(img, 0, 0, 8, 8);
     const d = x.getImageData(0, 0, 8, 8).data, s = [0, 0, 0];
     for (let i = 0; i < 64; i++) for (let c = 0; c < 3; c++) s[c] += d[i * 4 + c] / 255 / 64;
     this.media[id] = s;
@@ -358,6 +400,13 @@ export class Motor {
     }
     gl.uniform1f(this.loc("grao"), aj.grao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** A curva de cor da cena e a compensação da área, para quem compõe fora daqui (a câmera 3D). */
+  curvas(id: string) {
+    const { n, lo, hi } = this.cena.lut, lut = new Float32Array(n ** 3 * 4);
+    for (let i = 0; i < n ** 3; i++) lut.set([this.lutCpu[i * 3], this.lutCpu[i * 3 + 1], this.lutCpu[i * 3 + 2], 1], i * 4);
+    return { n, lo, hi, lut, fiel: this.cubos[id], branco: this.arte.find((a) => a.id === id)!.branco };
   }
 
   /** Meio da área na imagem (0 a 1): é para onde a câmera olha quando o vídeo é em pé. */
@@ -388,7 +437,7 @@ export class Motor {
   fecha() {
     if (this.morto) return;
     this.morto = true;
-    this.tex.forEach((t) => this.gl.deleteTexture(t)); this.tex.clear(); this.gl.deleteProgram(this.prog);
+    this.tex.forEach((t) => this.gl.deleteTexture(t)); this.tex.clear(); this.quadro?.fecha(); this.gl.deleteProgram(this.prog);
     // Navegador só guarda uns 16 contextos: devolve o desta cena já, sem esperar a coleta.
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }

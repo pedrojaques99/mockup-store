@@ -4,20 +4,26 @@ import { compoe } from "./enquadre";
 import { Motor } from "./motor";
 import { ehArte, ehCor, type Cena3D } from "./tipos";
 
-export function ajustesDe(c: Cena3D) {
-  const s = useCenas3D.getState();
+/** O que o desenho lê do estúdio. A gravação tira uma cópia no começo: mexer num slider no meio não entra no vídeo. */
+export type Projeto = Pick<ReturnType<typeof useCenas3D.getState>, "artes" | "cores" | "fiel" | "grao">;
+
+export function ajustesDe(c: Cena3D, s: Projeto = useCenas3D.getState()) {
   const cores = Object.fromEntries(c.areas.filter(ehCor).flatMap((a) => { const k = s.cores[`${c.cena}/${a.id}`]; return k ? [[a.id, k]] : []; }));
   return { cores, fiel: s.fiel ? 1 : 0, grao: s.grao };
 }
 
+let rascunho: HTMLCanvasElement | undefined;
+/** Uma folha só para compor. Uma nova por desenho são 36 MB por vez, e o celular fecha a aba antes de o navegador recolher. */
+export const folha = () => (rascunho ??= document.createElement("canvas"));
+
 /** `so` limita às áreas que mudaram: compor e subir textura é a parte cara. */
-export function aplica(m: Motor, guia: boolean, so?: Set<string>) {
-  const s = useCenas3D.getState(), c = m.cena, aj = ajustesDe(c);
+export function aplica(m: Motor, guia: boolean, so?: Set<string>, s: Projeto = useCenas3D.getState()) {
+  const c = m.cena, aj = ajustesDe(c, s);
   for (const a of c.areas.filter(ehArte)) {
     if (so && !so.has(a.id)) continue;
     const v = s.artes[`${c.cena}/${a.id}`];
     const crua = !v?.arte && m.pecaOriginal(a, aj);
-    m.poeArte(a.id, compoe(a, v?.arte ?? null, v?.enquadre ?? null, m.corDaPeca(a, aj, crua), guia), crua);
+    m.poeArte(a.id, compoe(a, v?.arte ?? null, v?.enquadre ?? null, m.corDaPeca(a, aj, crua), guia, folha()), crua);
   }
   m.desenha(aj);
 }

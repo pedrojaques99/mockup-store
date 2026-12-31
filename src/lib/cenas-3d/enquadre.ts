@@ -10,6 +10,8 @@ export interface Enquadre {
 }
 
 const LADO = 3072;
+/** Vídeo sobe de novo a cada quadro, e o MP4 sai em 1920 no lado maior: mais que isto não aparece. */
+export const LADO_VIDEO = 2048;
 export const PAPEL = "#f4f1ea";
 
 export async function lerArte(f: File): Promise<Arte> {
@@ -49,13 +51,14 @@ export function corDaBorda(arte: Arte): string | null {
   return "#" + [0, 1, 2].map((k) => Math.round(cantos.reduce((s, p) => s + p[k], 0) / 4).toString(16).padStart(2, "0")).join("");
 }
 
-export function tamanhoDaArte(area: AreaArte) {
+export function tamanhoDaArte(area: AreaArte, lado = LADO) {
   const r = area.largura / area.altura;
-  return r >= 1 ? { w: LADO, h: Math.round(LADO / r) } : { w: Math.round(LADO * r), h: LADO };
+  return r >= 1 ? { w: lado, h: Math.round(lado / r) } : { w: Math.round(lado * r), h: lado };
 }
 
-export function compoe(area: AreaArte, arte: Arte | null, e: Enquadre | null, corDaPeca: string | undefined, guia: boolean): HTMLCanvasElement {
-  const { w, h } = tamanhoDaArte(area), c = document.createElement("canvas"); c.width = w; c.height = h;
+/** `c` recebe o desenho: quem compõe toda hora passa sempre a mesma folha. */
+export function compoe(area: AreaArte, arte: Arte | null, e: Enquadre | null, corDaPeca: string | undefined, guia: boolean, c = document.createElement("canvas"), lado = LADO): HTMLCanvasElement {
+  const { w, h } = tamanhoDaArte(area, lado); c.width = w; c.height = h;
   const x = c.getContext("2d")!; x.imageSmoothingQuality = "high";
   const vazio = corDaPeca ?? PAPEL;
   x.fillStyle = arte && e?.fundo ? e.fundo : vazio; x.fillRect(0, 0, w, h);

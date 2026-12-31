@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const bin = p.endsWith(".bin");
   return new NextResponse(Readable.toWeb(createReadStream(p)) as ReadableStream, {
     headers: {
-      "Content-Type": bin ? "application/octet-stream" : p.endsWith(".jpg") ? "image/jpeg" : "application/json",
+      "Content-Type": bin ? "application/octet-stream" : p.endsWith(".jpg") ? "image/jpeg" : p.endsWith(".mp4") ? "video/mp4" : "application/json",
       "Content-Length": String(statSync(p).size),
       ...(bin ? { "Content-Encoding": "gzip" } : {}),
       // A URL leva `?v=<mtime>`: cena regravada é URL nova.
