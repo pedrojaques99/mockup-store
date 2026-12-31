@@ -20,6 +20,16 @@ export interface Ajustes {
   grao: number;
 }
 
+/** O que se mexe numa área em um instante. Sem isto a arte fica parada e inteira. */
+export interface Quadro {
+  /** Quanto a arte já correu na peça, em larguras dela. Numa lata, 1 é uma volta. */
+  corre: number;
+  /** 0 = peça ainda vazia, 1 = arte inteira. */
+  entra: number;
+  /** Cor da peça enquanto a arte não chegou, em hex. */
+  vazio: string;
+}
+
 const FIEL_N = 17;
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -52,7 +62,7 @@ function shader(areas: Area[], arte: AreaArte[]) {
     u.push(`uniform vec3 cor_${a.id};`);
     if (!ehArte(a)) { c.push(`soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, cor_${a.id}, ${a.ref.toFixed(4)});`); return; }
     const k = arte.indexOf(a);
-    u.push(`uniform sampler2D arte_${a.id}; uniform sampler3D fiel_${a.id}; uniform float compensa_${a.id};`);
+    u.push(`uniform sampler2D arte_${a.id}; uniform sampler3D fiel_${a.id}; uniform float compensa_${a.id}; uniform float corre_${a.id}; uniform vec4 entra_${a.id};`);
     if (a.some) { c.push(`soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, cor_${a.id}, ${a.ref.toFixed(4)});`); return; }
     if (temVizinho(a)) u.push(`uniform float h_${a.id}[9];`);
     if (a.plano) {
@@ -68,16 +78,17 @@ float coc_${a.id}(vec2 q){ return float(texelFetch(mapas, ivec3(ivec2(q), ${c}),
     f.push(`vec3 le_${a.id}(vec2 q){
   vec2 o=uv_${a.id}(q), gx=clamp(uv_${a.id}(q+vec2(1,0))-o,-.03,.03), gy=clamp(uv_${a.id}(q+vec2(0,1))-o,-.03,.03);
   float r=coc_${a.id}(q)*.5; vec3 s=vec3(0);
-  if(r<.6){ s=textureGrad(arte_${a.id}, vec2(o.x,1.-o.y), gx*vec2(1,-1), gy*vec2(1,-1)).rgb; }
+  if(r<.6){ s=textureGrad(arte_${a.id}, vec2(o.x-corre_${a.id},1.-o.y), gx*vec2(1,-1), gy*vec2(1,-1)).rgb; }
   else { for(int i=0;i<32;i++){ float t=float(i)+.5, d=r*sqrt(t/32.), an=t*2.39996; vec2 w=o+gx*d*cos(an)+gy*d*sin(an); float g=max(1.,r*.3);
-    s+=textureGrad(arte_${a.id}, vec2(w.x,1.-w.y), gx*g*vec2(1,-1), gy*g*vec2(1,-1)).rgb; } s/=32.; }
+    s+=textureGrad(arte_${a.id}, vec2(w.x-corre_${a.id},1.-w.y), gx*g*vec2(1,-1), gy*g*vec2(1,-1)).rgb; } s/=32.; }
+  s=mix(entra_${a.id}.rgb, s, smoothstep(-.05,.05, entra_${a.id}.a*1.2-.1-clamp(o.x*.85+(1.-o.y)*.15,0.,1.)));
   return mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), compensa_${a.id}); }`);
     // Luz que a arte joga em volta: reflexo no tampo, brilho no teclado. Pega o trecho da arte
     // mais perto do pixel, espelhado na borda e cada vez mais borrado com a distância.
     if (temVizinho(a)) f.push(`vec3 perto_${a.id}(vec2 q){
   vec2 t=q/tam; float n=h_${a.id}[6]*t.x+h_${a.id}[7]*t.y+1.; if(n<.05) return cor_${a.id};
   vec2 o=vec2(h_${a.id}[0]*t.x+h_${a.id}[1]*t.y+h_${a.id}[2], h_${a.id}[3]*t.x+h_${a.id}[4]*t.y+h_${a.id}[5])/n, b=clamp(o,0.,1.); float d=length(o-b); b=clamp(2.*b-o,0.,1.);
-  vec3 s=textureLod(arte_${a.id}, vec2(b.x,1.-b.y), 7.5+2.*d).rgb;
+  vec3 s=mix(entra_${a.id}.rgb, textureLod(arte_${a.id}, vec2(b.x-corre_${a.id},1.-b.y), 7.5+2.*d).rgb, smoothstep(-.05,.05, entra_${a.id}.a*1.2-.1-clamp(b.x*.85+(1.-b.y)*.15,0.,1.)));
   return mix(mix(s*${a.branco.toFixed(4)}, cubo(fiel_${a.id}, srgb(s), ${FIEL_N}.), compensa_${a.id}), cor_${a.id}, smoothstep(.25,1.2,d)); }`);
     const fora = temVizinho(a) ? `perto_${a.id}(q)` : `cor_${a.id}`;
     c.push(`{ float w=clamp(m[${k}]*30.,0.,1.); vec3 k=w<1. ? ${fora} : vec3(0); if(w>0.) k=mix(k, le_${a.id}(q), w); soma(texelFetch(luz, ivec3(p, ${i + 1}), 0).rgb, k, ${a.ref.toFixed(4)}); }`);
@@ -329,17 +340,31 @@ export class Motor {
     this.media[id] = s;
   }
 
-  desenha(aj: Ajustes) {
+  desenha(aj: Ajustes, mov?: Record<string, Quadro>) {
     if (this.morto) return;
     const { gl } = this;
     gl.viewport(0, 0, this.cena.w, this.cena.h);
     for (const a of this.cena.areas) {
       const fiel = (ehArte(a) ? !this.cruas.has(a.id) : aj.cores[a.id]) ? aj.fiel : 0;
-      gl.uniform3fv(this.loc(`cor_${a.id}`), this.corFinal(a, ehArte(a) ? this.media[a.id] ?? [0.9, 0.9, 0.9] : hexRgb(aj.cores[a.id] ?? a.padrao), fiel));
-      if (ehArte(a)) gl.uniform1f(this.loc(`compensa_${a.id}`), fiel);
+      const q = ehArte(a) ? mov?.[a.id] : undefined, vazio = q ? hexRgb(q.vazio) : [0, 0, 0], chegou = q?.entra ?? 1;
+      const media = ehArte(a) ? (this.media[a.id] ?? [0.9, 0.9, 0.9]).map((v, i) => vazio[i] + (v - vazio[i]) * chegou) : hexRgb(aj.cores[a.id] ?? a.padrao);
+      gl.uniform3fv(this.loc(`cor_${a.id}`), this.corFinal(a, media, fiel));
+      if (!ehArte(a)) continue;
+      gl.uniform1f(this.loc(`compensa_${a.id}`), fiel);
+      gl.uniform1f(this.loc(`corre_${a.id}`), q?.corre ?? 0);
+      gl.uniform4f(this.loc(`entra_${a.id}`), lin(vazio[0]), lin(vazio[1]), lin(vazio[2]), chegou);
+      // Correndo, a arte emenda nela mesma. Parada, a borda não pode puxar cor do outro lado.
+      if (this.un.has(`arte_${a.id}`)) { this.unidade(`arte_${a.id}`, gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, q?.corre ? gl.REPEAT : gl.CLAMP_TO_EDGE); }
     }
     gl.uniform1f(this.loc("grao"), aj.grao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Meio da área na imagem (0 a 1): é para onde a câmera olha quando o vídeo é em pé. */
+  centro(id: string): [number, number] {
+    const { w, h } = this.cena, k = this.arte.findIndex((a) => a.id === id); let n = 0, x = 0, y = 0;
+    if (k >= 0) for (let j = 0; j < h; j += 8) for (let i = 0; i < w; i += 8) if (this.mascaraCpu[(j * w + i) * 4 + k] > 100) { n++; x += i; y += j; }
+    return n ? [x / n / w, y / n / h] : [0.5, 0.5];
   }
 
   /** Área de arte sob o ponto (0 a 1), ou null. */

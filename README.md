@@ -49,6 +49,8 @@ npm run dev     # abra http://localhost:3000/cenas-3d
 1. **Solte uma arte na galeria** para vê-la em todas as cenas baixadas de uma vez.
 2. **Abra uma cena.** Arraste a arte para mover, role para ampliar, troque as cores e o ângulo.
 3. **Exporte** um PNG, ou todas as cenas num .zip.
+1. **Faça um vídeo** na aba Vídeo: a câmera chega, afasta ou passa, a arte entra ou corre na peça. A arte
+   também pode ser um MP4. O navegador grava o vídeo aí mesmo, sem mandar nada para servidor.
 
 Pelo terminal: `npm run cenas -- livro pacote-cafe`, ou `npm run cenas` para todas (108 cenas, 1,6 GB). Precisa de um navegador com WebGL2, que é
 qualquer um atual. Como funciona por dentro: [`docs/PLAN-cenas-3d.md`](docs/PLAN-cenas-3d.md).

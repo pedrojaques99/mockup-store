@@ -4,11 +4,15 @@ import { compoe } from "./enquadre";
 import { Motor } from "./motor";
 import { ehArte, ehCor, type Cena3D } from "./tipos";
 
+export function ajustesDe(c: Cena3D) {
+  const s = useCenas3D.getState();
+  const cores = Object.fromEntries(c.areas.filter(ehCor).flatMap((a) => { const k = s.cores[`${c.cena}/${a.id}`]; return k ? [[a.id, k]] : []; }));
+  return { cores, fiel: s.fiel ? 1 : 0, grao: s.grao };
+}
+
 /** `so` limita às áreas que mudaram: compor e subir textura é a parte cara. */
 export function aplica(m: Motor, guia: boolean, so?: Set<string>) {
-  const s = useCenas3D.getState(), c = m.cena;
-  const cores = Object.fromEntries(c.areas.filter(ehCor).flatMap((a) => { const k = s.cores[`${c.cena}/${a.id}`]; return k ? [[a.id, k]] : []; }));
-  const aj = { cores, fiel: s.fiel ? 1 : 0, grao: s.grao };
+  const s = useCenas3D.getState(), c = m.cena, aj = ajustesDe(c);
   for (const a of c.areas.filter(ehArte)) {
     if (so && !so.has(a.id)) continue;
     const v = s.artes[`${c.cena}/${a.id}`];

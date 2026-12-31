@@ -114,3 +114,4 @@ export { LightningIcon as Zap } from "@phosphor-icons/react/dist/ssr/Lightning";
 export { MagnifyingGlassPlusIcon as ZoomIn } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassPlus";
 export { MagnifyingGlassMinusIcon as ZoomOut } from "@phosphor-icons/react/dist/ssr/MagnifyingGlassMinus";
 export type { Icon as Icone } from "@phosphor-icons/react";
+export { StopIcon as Stop } from "@phosphor-icons/react/dist/ssr/Stop";

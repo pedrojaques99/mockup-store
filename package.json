@@ -67,6 +67,7 @@
     "konva": "^10.3.0",
     "lottie-react": "^2.4.1",
     "magic-wand-tool": "^1.1.7",
+    "mediabunny": "^1.66.8",
     "minisearch": "^7.2.0",
     "mongodb": "^7.10.1",
     "motion": "^12.43.0",
