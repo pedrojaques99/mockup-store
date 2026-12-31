@@ -70,7 +70,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       className={cn(
         BASE,
         // Altura = pill (py-1.5) → alinha com Segmented/IconSegmented e pills manuais.
-        text ? "flex items-center justify-center py-1.5 px-2.5 gap-1.5 text-[10px] font-medium" : "grid place-items-center w-8 py-1.5",
+        text ? "flex items-center justify-center py-1.5 px-2.5 gap-1.5 text-[10px] font-medium pointer-coarse:min-h-11 pointer-coarse:text-xs" : "grid place-items-center w-8 py-1.5 pointer-coarse:size-11",
         selected ? SELECTED[variant] : VARIANT[variant],
         className,
       )}

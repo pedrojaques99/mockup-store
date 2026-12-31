@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { Slider } from "@/components/ui/Slider";
 import { Switch } from "@/components/ui/Switch";
 import { TooltipProvider } from "@/components/ui/Tooltip";
-import { aplica, baixa, emBlob, fotografa } from "@/lib/cenas-3d/aplica";
+import { aplica, baixa, emBlob, entrega, fotografa } from "@/lib/cenas-3d/aplica";
 import { compactaCenas } from "@/lib/cenas-3d/pacote";
 import { retoma } from "@/lib/cenas-3d/guarda";
 import { compoe, enquadreInicial, lerArte, tamanhoDaArte, type Enquadre } from "@/lib/cenas-3d/enquadre";
@@ -21,7 +21,9 @@ import { ehArte, ehCor, type AreaArte, type Cena3D } from "@/lib/cenas-3d/tipos"
 import { useCenas3D } from "@/stores/cenas-3d";
 import { cn } from "@/lib/utils";
 
-const TITULO = "text-[11px] font-medium text-neutral-300";
+const TITULO = "text-[11px] pointer-coarse:text-sm font-medium text-neutral-300";
+const ABAS = [{ value: "arte", label: "Arte" }, { value: "cores", label: "Cores" }, { value: "acabamento", label: "Acabamento" }] as const;
+type Aba = (typeof ABAS)[number]["value"];
 interface Marca { id: string; name: string; colors: { hex: string; name: string }[] }
 
 export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) {
@@ -33,6 +35,8 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
   const [aviso, setAviso] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [sobre, setSobre] = useState<string | null>(null);
+  // No celular, um grupo de controles por vez; no computador os três ficam à vista.
+  const [aba, setAba] = useState<Aba>("arte");
   const [exportando, setExportando] = useState<string | null>(null);
   const [marcas, setMarcas] = useState<Marca[]>([]);
   const { artes, cores, fiel, grao, marca, poeArte, poeCor, muda } = useCenas3D();
@@ -104,13 +108,32 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
   // Arrastar a arte na própria cena: o deslocamento é medido na peça, então acompanha a perspectiva.
   const arrasto = useRef<{ id: string; uv: [number, number]; x0: number; y0: number; e0: Enquadre; andou: boolean } | null>(null);
   const lugar = (e: { clientX: number; clientY: number }) => { const r = palco.current!.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] as const; };
+  // Dois dedos: ampliam a arte que está sob eles, ou a escolhida.
+  const dedos = useRef(new Map<number, { x: number; y: number }>());
+  const pinca = useRef<{ id: string; d0: number; zoom: number } | null>(null);
+  const vao = () => { const [a, b] = [...dedos.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const solta = (e: React.PointerEvent<HTMLDivElement>) => { dedos.current.delete(e.pointerId); const era = !!pinca.current; if (dedos.current.size === 0) pinca.current = null; return era; };
   const pega = (e: React.PointerEvent<HTMLDivElement>) => {
+    dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dedos.current.size === 2) {
+      const alvo = arrasto.current?.id ?? ponto(e) ?? escolhida, v = artes[chave(alvo)];
+      arrasto.current = null;
+      if (v) { pinca.current = { id: alvo, d0: Math.max(vao(), 1), zoom: v.enquadre.zoom }; e.currentTarget.setPointerCapture(e.pointerId); }
+      return;
+    }
+    if (pinca.current || dedos.current.size > 2) return;
     const id = ponto(e), v = id && artes[chave(id)], uv = id && motor.current?.uvEm(id, ...lugar(e));
     if (!id || !v || !uv || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     arrasto.current = { id, uv, x0: e.clientX, y0: e.clientY, e0: v.enquadre, andou: false };
   };
   const leva = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dedos.current.has(e.pointerId)) dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinca.current) {
+      const z = pinca.current, v = useCenas3D.getState().artes[chave(z.id)];
+      if (v && dedos.current.size === 2) poeArte(chave(z.id), { ...v, enquadre: { ...v.enquadre, zoom: Math.max(0.1, Math.min(3, z.zoom * vao() / z.d0)) } });
+      return;
+    }
     const d = arrasto.current;
     if (!d) { const id = ponto(e); e.currentTarget.style.cursor = !id ? "default" : artes[chave(id)] ? "grab" : "pointer"; return; }
     if (!d.andou && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
@@ -138,14 +161,14 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
     try {
       setExportando("Exportando");
       if (quais.length > 1) {
-        baixa(await compactaCenas(quais, tipo, (i) => setExportando(`Exportando ${i} de ${quais.length}`)), `${cena.cena}.zip`);
+        await entrega(await compactaCenas(quais, tipo, (i) => setExportando(`Exportando ${i} de ${quais.length}`)), `${cena.cena}.zip`);
         return;
       }
       const m = motor.current;
       let b: Blob;
       if (alto || !m) b = await fotografa(cena, { tipo, alto });
       else { aplica(m, false); b = await emBlob(m.tela as HTMLCanvasElement, tipo); aplica(m, true); }
-      baixa(b, `${cena.id}${alto ? "-4k" : ""}.${tipo}`);
+      await entrega(b, `${cena.id}${alto ? "-4k" : ""}.${tipo}`);
     } catch (e) { setAviso(e instanceof Error ? e.message : String(e)); } finally { setExportando(null); }
   };
   const gabarito = async (a: AreaArte) => { const t = tamanhoDaArte(a); baixa(await emBlob(compoe(a, null, null, undefined, true), "png"), `gabarito-${cena.cena}-${a.id}-${t.w}x${t.h}.png`); };
@@ -158,7 +181,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
     <TooltipProvider delayDuration={300}>
       <div className="flex flex-col h-dvh bg-neutral-950 text-white overflow-hidden">
         <header className="h-14 shrink-0 border-b border-neutral-900 flex items-center gap-3 px-4">
-          <Link href="/cenas-3d" aria-label="Voltar para as cenas 3D" className="p-2 -ml-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-ui"><ArrowLeft className="w-4 h-4" /></Link>
+          <Link href="/cenas-3d" aria-label="Voltar para as cenas 3D" className="p-2 -ml-2 pointer-coarse:size-11 pointer-coarse:grid pointer-coarse:place-items-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-ui"><ArrowLeft className="w-4 h-4" /></Link>
           <h1 className="text-sm font-medium truncate">{cena.titulo}</h1>
           {angulos.length > 1 && (
             <Segmented className="ml-auto w-full max-w-[420px]" value={cena.id} onChange={(id) => router.replace(`/cenas-3d/${id}`, { scroll: false })} options={angulos.map((a) => ({ value: a.id, label: a.angulo }))} />
@@ -166,15 +189,16 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
         </header>
 
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          <main className="min-h-0 lg:flex-1 p-3 lg:p-6 grid place-items-center [container-type:size] max-lg:h-[46dvh] max-lg:shrink-0"
+          <main className="min-h-0 lg:flex-1 p-3 lg:p-6 grid place-items-center [container-type:size] max-lg:h-[min(46dvh,var(--palco))] max-lg:shrink-0"
+            style={{ "--palco": `calc((100vw - 1.5rem) * ${cena.h / cena.w} + 1.5rem)` } as React.CSSProperties}
             onDragOver={(e) => { e.preventDefault(); setSobre(ponto(e) ?? escolhida); }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSobre(null); }}
             onDrop={(e) => { e.preventDefault(); const a = ponto(e) ?? escolhida; setSobre(null); void recebe([...e.dataTransfer.files], a); }}>
             <div className="relative" style={{ width: `min(100cqw, 100cqh * ${cena.w / cena.h})`, aspectRatio: `${cena.w} / ${cena.h}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/cenas-3d/${cena.id}/capa.jpg?v=${cena.v}`} alt="" className="absolute inset-0 w-full h-full rounded-lg" />
-              <div ref={palco} onPointerDown={pega} onPointerMove={leva} onPointerCancel={() => { arrasto.current = null; }}
-                onPointerUp={(e) => { const a = arrasto.current?.id ?? ponto(e); arrasto.current = null; if (!a) return; setEscolhida(a); if (!artes[chave(a)]) arquivo.current?.click(); }}
+              <div ref={palco} onPointerDown={pega} onPointerMove={leva} onPointerCancel={(e) => { solta(e); arrasto.current = null; }}
+                onPointerUp={(e) => { if (solta(e)) return; const a = arrasto.current?.id ?? ponto(e); arrasto.current = null; if (!a) return; setEscolhida(a); if (!artes[chave(a)]) arquivo.current?.click(); }}
                 className={cn("absolute inset-0 touch-none transition-opacity", pronto ? "opacity-100" : "opacity-0")} />
               {!pronto && !erro && (
                 <div className="absolute inset-x-0 bottom-0 p-3 rounded-b-lg bg-gradient-to-t from-black/70 to-transparent">
@@ -195,9 +219,10 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
           </main>
 
           <aside className="flex-1 lg:flex-none lg:w-[320px] min-h-0 border-t lg:border-t-0 lg:border-l border-neutral-900 flex flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-6">
-              <section className="space-y-3">
-                <h2 className={TITULO}>Arte</h2>
+            <Segmented neutro className="lg:hidden shrink-0 px-4 pt-3" value={aba} onChange={setAba} options={[...ABAS]} />
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-6">
+              <section className={cn("space-y-3", aba !== "arte" && "max-lg:hidden")}>
+                <h2 className={cn(TITULO, "max-lg:sr-only")}>Arte</h2>
                 {areasArte.length > 1 && <Segmented value={area.id} onChange={setEscolhida} options={areasArte.map((a) => ({ value: a.id, label: a.nome }))} />}
                 {area.some && <p className="text-[11px] text-neutral-400">Esta área não aparece neste ângulo.</p>}
                 <button type="button" onClick={() => arquivo.current?.click()} className="w-full flex items-center gap-3 rounded-lg border border-dashed border-neutral-700 hover:border-neutral-500 bg-neutral-900/40 p-3 text-left transition-ui press">
@@ -206,8 +231,8 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                     ? <img src={atual.arte.url} alt="" className="w-12 h-12 rounded object-contain bg-neutral-800 shrink-0" />
                     : <span className="w-12 h-12 rounded bg-neutral-800 grid place-items-center shrink-0"><ImagePlus className="w-5 h-5 text-neutral-400" /></span>}
                   <span className="min-w-0">
-                    <span className="block text-xs text-neutral-200 truncate">{atual ? atual.arte.nome : "Solte, cole ou escolha a arte"}</span>
-                    <span className="block text-[11px] text-neutral-500">{atual ? "Arraste na cena para mover, role para ampliar" : `Ideal: ${tam.w} × ${tam.h} px`}</span>
+                    <span className="block text-xs pointer-coarse:text-sm text-neutral-200 truncate">{atual ? atual.arte.nome : <><span className="pointer-coarse:hidden">Solte, cole ou escolha a arte</span><span className="hidden pointer-coarse:inline">Escolha a arte</span></>}</span>
+                    <span className="block text-[11px] pointer-coarse:text-xs text-neutral-500 pointer-coarse:text-neutral-400">{atual ? <><span className="pointer-coarse:hidden">Arraste na cena para mover, role para ampliar</span><span className="hidden pointer-coarse:inline">Arraste para mover, abra dois dedos para ampliar</span></> : `Ideal: ${tam.w} × ${tam.h} px`}</span>
                   </span>
                 </button>
                 <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif" multiple className="sr-only" tabIndex={-1} aria-label={`Arte: ${area.nome}`} onChange={(e) => { void recebe([...(e.target.files ?? [])], area.id); e.target.value = ""; }} />
@@ -224,28 +249,28 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                     <ColorPicker label="Fundo da arte" value={atual.enquadre.fundo} onChange={(fundo) => ajusta({ fundo })} swatches={[{ valor: null, titulo: area.base ? "Cor da peça" : "Papel" }, ...atalhos({ valor: "#ffffff", titulo: "Branco" })]} />
                   </div>
                 ) : (
-                  <button type="button" onClick={() => void gabarito(area)} className="flex items-center gap-1.5 text-[11px] text-neutral-400 hover:text-white transition-ui"><FileDown className="w-3.5 h-3.5" />Baixar gabarito em PNG</button>
+                  <button type="button" onClick={() => void gabarito(area)} className="flex items-center gap-1.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-xs text-neutral-400 hover:text-white transition-ui"><FileDown className="w-3.5 h-3.5" />Baixar gabarito em PNG</button>
                 )}
               </section>
 
-              <section className="space-y-3">
-                <div className="flex items-center justify-between h-5">
+              <section className={cn("space-y-3", aba !== "cores" && "max-lg:hidden")}>
+                <div className="flex items-center justify-between h-5 pointer-coarse:h-8">
                   <h2 className={TITULO}>Cores da cena</h2>
-                  {mexeu && <button type="button" onClick={() => areasCor.forEach((a) => poeCor(chave(a.id), null))} className="flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white transition-ui"><RotateCcw className="w-3 h-3" />Voltar às originais</button>}
+                  {mexeu && <button type="button" onClick={() => areasCor.forEach((a) => poeCor(chave(a.id), null))} className="flex items-center gap-1 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-xs text-neutral-400 hover:text-white transition-ui"><RotateCcw className="w-3 h-3" />Voltar às originais</button>}
                 </div>
                 {marcas.length > 0 && <Select boxed ariaLabel="Paleta de uma marca" placeholder="Usar a paleta de uma marca" value={marca} onChange={(v) => muda({ marca: v })} options={marcas.map((m) => ({ value: m.id, label: m.name }))} />}
                 {areasCor.map((a) => (
                   <div key={a.id} className="flex items-center justify-between gap-3">
-                    <span className="text-[11px] text-neutral-400">{a.nome}</span>
+                    <span className="text-[11px] pointer-coarse:text-sm text-neutral-400">{a.nome}</span>
                     <ColorPicker value={cores[chave(a.id)] ?? a.padrao} onChange={(c) => poeCor(chave(a.id), c && c.toLowerCase() !== a.padrao.toLowerCase() ? c : null)} swatches={atalhos({ valor: a.padrao, titulo: "Cor original" })} />
                   </div>
                 ))}
               </section>
 
-              <section className="space-y-3">
-                <h2 className={TITULO}>Acabamento</h2>
+              <section className={cn("space-y-3", aba !== "acabamento" && "max-lg:hidden")}>
+                <h2 className={cn(TITULO, "max-lg:sr-only")}>Acabamento</h2>
                 <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="cor-fiel" className="text-[11px] text-neutral-400 cursor-pointer">Cor fiel ao arquivo<span className="block text-neutral-500">Desligado: a cor muda com a luz da cena</span></label>
+                  <label htmlFor="cor-fiel" className="text-[11px] pointer-coarse:py-2 pointer-coarse:text-sm text-neutral-400 cursor-pointer">Cor fiel ao arquivo<span className="block pointer-coarse:text-xs text-neutral-500 pointer-coarse:text-neutral-400">Desligado: a cor muda com a luz da cena</span></label>
                   <Switch id="cor-fiel" checked={fiel} onCheckedChange={(v) => muda({ fiel: v })} />
                 </div>
                 <Slider label="Grão de filme" value={Math.round(grao * 100)} min={0} max={100} suffix="%" defaultValue={30} onChange={(v) => muda({ grao: v / 100 })} />
@@ -253,9 +278,9 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               {cena.credito && <p className="text-[11px] text-neutral-500">Ao publicar, credite: {cena.credito}</p>}
             </div>
 
-            <footer className="shrink-0 border-t border-neutral-900 p-4 space-y-2">
+            <footer className="shrink-0 border-t border-neutral-900 p-4 space-y-2 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {aviso && <p role="alert" className="text-[11px] text-rose-300">{aviso}</p>}
-              <button type="button" disabled={!pronto || !!exportando} onClick={() => void exporta("png", [cena], cena.alto)} className="w-full h-10 rounded-lg bg-acc2 text-neutral-950 text-xs font-medium flex items-center justify-center gap-2 transition-ui press disabled:opacity-40">
+              <button type="button" disabled={!pronto || !!exportando} onClick={() => void exporta("png", [cena], cena.alto)} className="w-full h-10 pointer-coarse:h-12 rounded-lg bg-acc2 text-neutral-950 text-xs pointer-coarse:text-sm font-medium flex items-center justify-center gap-2 transition-ui press disabled:opacity-40">
                 {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar PNG ${cena.alto ? "3840 × 2160" : `${cena.w} × ${cena.h}`}`}
               </button>
               <div className="flex gap-2">

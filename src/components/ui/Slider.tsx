@@ -40,7 +40,7 @@ export function Slider({
   const changed = defaultValue !== undefined && Math.abs(value - defaultValue) > 1e-6;
   return (
     <div className={cn("space-y-0.5", className)}>
-      <label className="text-[10px] text-neutral-400 flex items-center justify-between">
+      <label className="text-[10px] pointer-coarse:text-xs text-neutral-400 flex items-center justify-between">
         <span className="flex items-center gap-1">
           {label}
           {hint && <span className="text-neutral-700">· {hint}</span>}
@@ -61,7 +61,7 @@ export function Slider({
         onBlur={() => setActive(false)}
         onDoubleClick={() => { if (defaultValue !== undefined) onChange(defaultValue); }}
         title={defaultValue !== undefined ? "Duplo-clique reseta ao padrão" : undefined}
-        className={cn("w-full h-1", accent === "acc2" ? "accent-acc2" : "accent-acc")}
+        className={cn("w-full h-1 pointer-coarse:h-9 touch-pan-y", accent === "acc2" ? "accent-acc2" : "accent-acc")}
       />
     </div>
   );
