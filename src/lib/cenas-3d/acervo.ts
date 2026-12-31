@@ -20,7 +20,8 @@ export async function lerCena(id: string): Promise<Cena3D | null> {
   if (!p || !existsSync(p)) return null;
   try {
     const c = JSON.parse(await readFile(p, "utf8")) as Cena3D;
-    return { ...c, v: Math.round((await stat(p)).mtimeMs), alto: existsSync(join(RAIZ, id, "alto", "cena.json")), clipe: existsSync(join(RAIZ, id, "clipe.json")) };
+    const filme = await Promise.all(["clipe.json", "clipe.mp4"].map((a) => stat(join(RAIZ, id, a)))).then((s) => Math.round(Math.max(...s.map((x) => x.mtimeMs))), () => undefined);
+    return { ...c, v: Math.round((await stat(p)).mtimeMs), alto: existsSync(join(RAIZ, id, "alto", "cena.json")), clipe: filme };
   } catch {
     return null; // json pela metade: o Blender está gravando esta cena agora
   }
