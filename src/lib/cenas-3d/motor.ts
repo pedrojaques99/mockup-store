@@ -30,7 +30,7 @@ export interface Quadro {
   vazio: string;
 }
 
-const FIEL_N = 17;
+export const FIEL_N = 17;
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -358,6 +358,13 @@ export class Motor {
     }
     gl.uniform1f(this.loc("grao"), aj.grao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** A curva de cor da cena e a compensação da área, para quem compõe fora daqui (a câmera 3D). */
+  curvas(id: string) {
+    const { n, lo, hi } = this.cena.lut, lut = new Float32Array(n ** 3 * 4);
+    for (let i = 0; i < n ** 3; i++) lut.set([this.lutCpu[i * 3], this.lutCpu[i * 3 + 1], this.lutCpu[i * 3 + 2], 1], i * 4);
+    return { n, lo, hi, lut, fiel: this.cubos[id], branco: this.arte.find((a) => a.id === id)!.branco };
   }
 
   /** Meio da área na imagem (0 a 1): é para onde a câmera olha quando o vídeo é em pé. */

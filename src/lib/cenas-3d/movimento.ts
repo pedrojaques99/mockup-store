@@ -1,5 +1,5 @@
 /** O mockup em movimento: que recorte da cena e que ponto da arte aparecem em cada instante. Conta pura, igual na prévia e no MP4. */
-export type Camera = "parada" | "chega" | "afasta" | "passa";
+export type Camera = "parada" | "chega" | "afasta" | "passa" | "gira";
 export type ArteMove = "parada" | "entra" | "corre";
 export type Formato = "16:9" | "9:16" | "4:5" | "1:1";
 export interface Movimento {

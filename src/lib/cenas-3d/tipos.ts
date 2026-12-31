@@ -20,6 +20,8 @@ export interface Cena3D {
   w: number; h: number; lut: { n: number; lo: number; hi: number }; areas: Area[];
   /** Existe a versão em 3840×2160 das camadas. */
   alto?: boolean;
+  /** Existe câmera 3D filmada (`clipe.mp4` e `clipe.json`). */
+  clipe?: boolean;
   /** mtime do `cena.json`: entra na URL das camadas, que por isso são imutáveis. */
   v?: number;
 }

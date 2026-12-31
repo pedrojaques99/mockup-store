@@ -1,8 +1,9 @@
 /** Do motor ao MP4, na máquina de quem usa: a placa desenha, o navegador codifica. Nada sobe para servidor. */
 import { useCenas3D } from "@/stores/cenas-3d";
 import { ajustesDe, aplica } from "./aplica";
+import { Clipe, pegaClipe, type ClipeInfo } from "./clipe";
 import { compoe, PAPEL } from "./enquadre";
-import { Motor, type Quadro } from "./motor";
+import { hexRgb, Motor, type Quadro } from "./motor";
 import { arteEm, FPS, recorte, SAIDA, type Movimento } from "./movimento";
 import { ehArte, type Cena3D } from "./tipos";
 
@@ -25,11 +26,42 @@ export function sobeVideo(m: Motor, quadro?: Record<string, CanvasImageSource>) 
   }
 }
 
+/** Monta a câmera 3D com a arte de agora. `pinta` recebe o quadro do filme e o número dele. */
+export function preparaClipe(m: Motor, info: ClipeInfo, mov: Movimento) {
+  const c = m.cena, aj = ajustesDe(c), a = c.areas.filter(ehArte).find((x) => x.id === info.area)!, v = useCenas3D.getState().artes[`${c.cena}/${a.id}`], cor = m.corDaPeca(a, aj) ?? PAPEL, k = new Clipe(info, m);
+  k.poeArte(compoe(a, v?.arte ?? null, v?.enquadre ?? null, cor, false));
+  const n = info.quadros.length, vazio = hexRgb(cor);
+  return { tela: k.tela, fecha: () => k.fecha(), pinta: (q: TexImageSource, i: number) => k.desenha(q, i, { fiel: aj.fiel, grao: aj.grao, vazio, entra: v ? arteEm({ ...mov, segundos: n / info.fps }, i / n).entra : 1 }) };
+}
+
+/** A câmera 3D em MP4: decodifica o filme da cena, põe a arte e codifica de novo. */
+async function gravaClipe(m: Motor, mov: Movimento, op: { progresso: (f: number) => void; sinal?: AbortSignal }): Promise<Blob> {
+  const mb = await import("mediabunny"), { info, filme } = await pegaClipe(m.cena, op.sinal), quality = new mb.Quality({ bitrate: 16e6 });
+  const codec = typeof VideoEncoder === "undefined" ? null : await mb.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: info.w, height: info.h, quality });
+  if (!codec) throw new Error(SEM_VIDEO);
+  const pista = await new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(filme) }).getPrimaryVideoTrack();
+  if (!pista || !(await pista.canDecode())) throw new Error(SEM_VIDEO);
+  const k = preparaClipe(m, info, mov), saida = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+  try {
+    const fonte = new mb.CanvasSource(k.tela, { codec, quality, keyFrameInterval: 1 }); let i = 0;
+    saida.addVideoTrack(fonte, { frameRate: info.fps }); await saida.start();
+    for await (const q of new mb.CanvasSink(pista, { poolSize: 2 }).canvases()) {
+      op.sinal?.throwIfAborted();
+      k.pinta(q.canvas, i); await fonte.add(i / info.fps, 1 / info.fps); op.progresso(++i / info.quadros.length);
+    }
+    await saida.finalize();
+    return new Blob([saida.target.buffer!], { type: "video/mp4" });
+  } catch (e) { if (saida.state !== "finalized") await saida.cancel().catch(() => {}); throw e; } finally { k.fecha(); }
+}
+
+const SEM_VIDEO = "Este navegador não grava vídeo. Abra no Chrome, no Edge ou no Safari atualizado.";
+
 export async function gravaMp4(cena: Cena3D, mov: Movimento, foco: string, op: { alto: boolean; progresso: (f: number) => void; sinal?: AbortSignal }): Promise<Blob> {
   const mb = await import("mediabunny"), [w, h] = SAIDA[mov.formato], formato = new mb.Mp4OutputFormat({ fastStart: "in-memory" }), quality = new mb.Quality({ bitrate: 16e6 });
   const codec = typeof VideoEncoder === "undefined" ? null : await mb.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: w, height: h, quality });
-  if (!codec) throw new Error("Este navegador não grava vídeo. Abra no Chrome, no Edge ou no Safari atualizado.");
-  const m = await Motor.abrir(cena, document.createElement("canvas"), { alto: op.alto, sinal: op.sinal });
+  if (!codec) throw new Error(SEM_VIDEO);
+  const m = await Motor.abrir(cena, document.createElement("canvas"), { alto: op.alto && mov.camera !== "gira", sinal: op.sinal });
+  if (mov.camera === "gira") try { return await gravaClipe(m, mov, op); } finally { m.fecha(); }
   const saida = new mb.Output({ format: formato, target: new mb.BufferTarget() });
   try {
     const tela = document.createElement("canvas"); tela.width = w; tela.height = h;

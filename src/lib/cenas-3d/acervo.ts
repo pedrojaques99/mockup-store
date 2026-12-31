@@ -7,7 +7,7 @@ import type { Cena3D } from "./tipos";
 export const RAIZ = process.env.CENAS_3D || join(process.cwd(), "data", "cenas-3d");
 // O nome da cena pode ter hífen (`vinil-aparador-1`); o ângulo é sempre o número do fim.
 const ID = /^[a-z0-9_]+(-[a-z0-9_]+)*-\d+$/;
-const ARQUIVO = /^(alto-)?(cena\.json|capa\.jpg|base\.bin|lut\.bin|mascara\.bin|(dif|uv)-[a-z0-9_]+\.bin)$/;
+const ARQUIVO = /^(alto-)?(cena\.json|capa\.jpg|clipe\.(json|mp4)|base\.bin|lut\.bin|mascara\.bin|(dif|uv)-[a-z0-9_]+\.bin)$/;
 
 /** Caminho do arquivo, ou null quando o pedido não é de um arquivo do contrato. */
 export function caminho(id: string, arquivo: string): string | null {
@@ -20,7 +20,7 @@ export async function lerCena(id: string): Promise<Cena3D | null> {
   if (!p || !existsSync(p)) return null;
   try {
     const c = JSON.parse(await readFile(p, "utf8")) as Cena3D;
-    return { ...c, v: Math.round((await stat(p)).mtimeMs), alto: existsSync(join(RAIZ, id, "alto", "cena.json")) };
+    return { ...c, v: Math.round((await stat(p)).mtimeMs), alto: existsSync(join(RAIZ, id, "alto", "cena.json")), clipe: existsSync(join(RAIZ, id, "clipe.json")) };
   } catch {
     return null; // json pela metade: o Blender está gravando esta cena agora
   }

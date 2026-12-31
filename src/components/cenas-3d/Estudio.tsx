@@ -296,7 +296,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                 </div>
                 <Slider label="Grão de filme" value={Math.round(grao * 100)} min={0} max={100} suffix="%" defaultValue={30} onChange={(v) => muda({ grao: v / 100 })} />
               </section>
-              {noVideo && <PainelVideo mov={mov} muda={(p) => { setMov((m) => ({ ...m, ...p })); if (!exportando) setTocando(true); }} temArte={areasArte.some((a) => !a.some && artes[chave(a.id)])} />}
+              {noVideo && <PainelVideo tem3d={!!cena.clipe} mov={mov} muda={(p) => { setMov((m) => ({ ...m, ...p })); if (!exportando) setTocando(true); }} temArte={areasArte.some((a) => !a.some && artes[chave(a.id)])} />}
               {cena.credito && <p className="text-[11px] text-neutral-500">Ao publicar, credite: {cena.credito}</p>}
             </div>
 
