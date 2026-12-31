@@ -18,6 +18,7 @@ import { retoma } from "@/lib/cenas-3d/guarda";
 import { compoe, enquadreInicial, lerArte, tamanhoDaArte, type Enquadre } from "@/lib/cenas-3d/enquadre";
 import { Motor } from "@/lib/cenas-3d/motor";
 import { MOVIMENTO, SAIDA, type Movimento } from "@/lib/cenas-3d/movimento";
+import { ehIsca, urlDoEstudio } from "@/lib/cenas-3d/isca";
 import { gravaMp4 } from "@/lib/cenas-3d/video";
 import { PainelVideo, Previa } from "./Video";
 import { ehArte, ehCor, type AreaArte, type Cena3D } from "@/lib/cenas-3d/tipos";
@@ -316,9 +317,16 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               {noVideo ? (
                 <>
                   {gravacao && <div className="h-1 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Gravando o vídeo" aria-valuenow={gravacao.pc}><div className="h-full bg-acc2" style={{ width: `${gravacao.pc}%` }} /></div>}
-                  <button type="button" disabled={!pronto || !!exportando} onClick={() => void filma()} className={VERDE}>
-                    {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar MP4 ${SAIDA[mov.formato].join(" × ")}`}
-                  </button>
+                  {ehIsca(cena.id) ? (
+                    <button type="button" disabled={!pronto || !!exportando} onClick={() => void filma()} className={VERDE}>
+                      {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar MP4 ${SAIDA[mov.formato].join(" × ")}`}
+                    </button>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-neutral-400">Esta grava em MP4 no Estúdio da BOXY, para quem assina.</p>
+                      <a href={urlDoEstudio(cena.id)} target="_blank" rel="noreferrer" className={VERDE}>Abrir no Estúdio</a>
+                    </>
+                  )}
                   {gravacao
                     ? <IconButton icon={X} label="Cancelar a gravação" text="Cancelar" onClick={() => gravando.current?.abort()} className="w-full" />
                     : <IconButton icon={tocando ? Stop : Play} label={tocando ? "Parar a prévia" : "Ver a prévia"} text={tocando ? "Parar" : "Ver a prévia"} disabled={!pronto || !!exportando} onClick={() => (tocando ? paraPrevia() : tocaPrevia())} className="w-full" />}

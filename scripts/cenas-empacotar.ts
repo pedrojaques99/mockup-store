@@ -8,6 +8,7 @@ import { mkdir, readdir, readFile, writeFile } from "fs/promises";
 import { join } from "path";
 import { zipSync } from "fflate";
 import { caminho, listarCenas, RAIZ } from "../src/lib/cenas-3d/acervo";
+import { ehIsca } from "../src/lib/cenas-3d/isca";
 import { ehArte, type CenaNoCatalogo } from "../src/lib/cenas-3d/tipos";
 
 const FIXO = { level: 0, mtime: new Date("2026-01-01T12:00:00") } as const;
@@ -19,7 +20,7 @@ async function main() {
   const indice: CenaNoCatalogo[] = [], capas: Record<string, Uint8Array> = {};
   for (const c of await listarCenas()) {
     const arquivos: Record<string, Uint8Array> = {};
-    for (const n of (await readdir(join(RAIZ, c.id))).sort()) if (caminho(c.id, n)) arquivos[n] = await readFile(join(RAIZ, c.id, n));
+    for (const n of (await readdir(join(RAIZ, c.id))).sort()) if (caminho(c.id, n) && (!n.startsWith("clipe.") || ehIsca(c.id))) arquivos[n] = await readFile(join(RAIZ, c.id, n));
     // mtime fixo: mesmo conteúdo dá o mesmo sha256, e quem já tem a cena não baixa de novo.
     const zip = zipSync(arquivos, FIXO);
     await writeFile(join(saida, `${c.id}.zip`), zip);
