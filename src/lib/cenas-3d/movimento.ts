@@ -24,6 +24,10 @@ export function recorte(m: Movimento, t: number, cena: { w: number; h: number },
   return { x, y, w, h };
 }
 
+export const quantos = (m: Movimento) => Math.round(m.segundos * FPS);
+/** O instante (0 a 1) do quadro `i`. Correndo, o último quadro não repete o primeiro: a volta emenda. */
+export const instante = (m: Movimento, i: number) => i / (quantos(m) - (m.arte === "corre" ? 0 : 1));
+
 /** Onde a arte está em `t`. A volta fecha no fim, então o vídeo emenda em repetição. */
 export function arteEm(m: Movimento, t: number) {
   return { corre: m.arte === "corre" ? lim(t) : 0, entra: m.arte === "entra" ? macio(lim((t * m.segundos - 0.4) / 1.4)) : 1 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arteEm, MOVIMENTO, recorte, SAIDA, type Camera, type Formato } from "../movimento";
+import { arteEm, instante, MOVIMENTO, quantos, recorte, SAIDA, type Camera, type Formato } from "../movimento";
 
 const cena = { w: 1920, h: 1080 };
 describe("mockup em movimento", () => {
@@ -13,6 +13,11 @@ describe("mockup em movimento", () => {
   });
   it("a arte começa fora, termina inteira e fica inteira no resto", () => {
     expect(arteEm(MOVIMENTO, 0).entra).toBe(0); expect(arteEm(MOVIMENTO, 0.5).entra).toBe(1); expect(arteEm({ ...MOVIMENTO, arte: "parada" }, 0).entra).toBe(1);
+  });
+  it("o último quadro fecha o movimento, e correndo ele não repete o primeiro", () => {
+    const m = { ...MOVIMENTO, segundos: 3 }, n = quantos(m);
+    expect(n).toBe(90); expect(instante(m, 0)).toBe(0); expect(instante(m, n - 1)).toBe(1);
+    expect(instante({ ...m, arte: "corre" }, n - 1)).toBeCloseTo(89 / 90, 9);
   });
   it("correndo, dá uma volta inteira", () => { const m = { ...MOVIMENTO, arte: "corre" as const }; expect(arteEm(m, 0).corre).toBe(0); expect(arteEm(m, 1).corre).toBe(1); });
 });
