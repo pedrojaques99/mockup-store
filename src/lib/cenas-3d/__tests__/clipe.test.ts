@@ -9,7 +9,7 @@ const resposta = () => new Response("{}");
 describe("filme da câmera 3D", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("a prévia e o MP4 dividem o mesmo filme, e filme trocado baixa de novo", async () => {
-    const pede = vi.fn(async (_url: string) => resposta()); vi.stubGlobal("fetch", pede);
+    const pede = vi.fn<(url: string) => Promise<Response>>(async () => resposta()); vi.stubGlobal("fetch", pede);
     expect(await pegaClipe(cena(10))).toBe(await pegaClipe(cena(10)));
     expect(pede).toHaveBeenCalledTimes(2);
     await pegaClipe(cena(11));

@@ -55,10 +55,13 @@ function Previa3D({ motor: ref, mov, falhou }: { motor: RefObject<Motor | null>;
       k.tela.className = "rounded-lg"; k.tela.style.cssText = `width:min(100cqw, 100cqh * ${info.w / info.h});aspect-ratio:${info.w} / ${info.h}`; casa.replaceChildren(k.tela);
       // Sem `requestVideoFrameCallback` (Safari até 15.3, Firefox até 131) o relógio do vídeo serve, com um quadro de folga.
       const proximo = (f: (s: number) => void) => { if ("requestVideoFrameCallback" in v) v.requestVideoFrameCallback((_, q) => f(q.mediaTime)); else requestAnimationFrame(() => f((v as HTMLVideoElement).currentTime)); };
+      let ultimo = -1;
       const anda = (s: number) => {
         if (!vivo) return;
+        const i = Math.round(s * info.fps);
+        if (i === ultimo) return proximo(anda);
         if (k.video()) k.veste(useCenas3D.getState());
-        if (v.readyState > 1) { k.pinta(v, Math.round(s * info.fps), agora.current); setAbriu(true); }
+        if (v.readyState > 1) { k.pinta(v, i, agora.current); ultimo = i; setAbriu(true); }
         proximo(anda);
       };
       proximo(anda);
