@@ -135,7 +135,9 @@ export class Motor {
     const pega = async (a: string) => {
       const r = await fetch(url(a), { signal: op.sinal });
       if (!r.ok) throw new Error(`Não consegui abrir a camada ${a} desta cena (${r.status}).`);
-      return new Uint8Array(await r.arrayBuffer());
+      const b = new Uint8Array(await r.arrayBuffer());
+      // O `next dev` tira o Content-Encoding e o gzip chega fechado: sem isto a cena abre preta.
+      return b[0] === 0x1f && b[1] === 0x8b ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : b;
     };
     if (op.alto) cena = { ...((await (await fetch(url("cena.json"), { signal: op.sinal })).json()) as Cena3D), v: cena.v };
     const m = new Motor(cena, tela);
