@@ -21,6 +21,19 @@ export function aplica(m: Motor, guia: boolean, so?: Set<string>) {
 export const emBlob = (c: HTMLCanvasElement, tipo: "png" | "jpg") =>
   new Promise<Blob>((ok, ruim) => c.toBlob((b) => (b ? ok(b) : ruim(new Error("O navegador não conseguiu gerar a imagem."))), tipo === "png" ? "image/png" : "image/jpeg", 0.94));
 
+const noDedo = () => matchMedia("(pointer: coarse)").matches;
+
+/** No celular abre a folha de compartilhar, que salva direto nas Fotos. No computador, baixa. */
+export async function entrega(b: Blob, nome: string) {
+  const f = new File([b], nome, { type: b.type });
+  if (noDedo() && navigator.canShare?.({ files: [f] })) {
+    try { return await navigator.share({ files: [f] }); }
+    // Fechou a folha: não baixa por cima. Qualquer outra recusa (o toque expirou no render) cai no download.
+    catch (e) { if (e instanceof DOMException && e.name === "AbortError") return; }
+  }
+  baixa(b, nome);
+}
+
 export function baixa(b: Blob, nome: string) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);

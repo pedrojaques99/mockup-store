@@ -96,8 +96,8 @@ export function ColorPicker({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      {label && <span className="text-[10px] text-zinc-500 shrink-0">{label}</span>}
-      <div className="flex items-center gap-1.5">
+      {label && <span className="text-[10px] pointer-coarse:text-xs text-zinc-500 shrink-0">{label}</span>}
+      <div className="flex items-center gap-1.5 pointer-coarse:gap-4">
         {!solo && swatches.map((s) => (
           <button
             key={String(s.valor)}
@@ -107,7 +107,7 @@ export function ColorPicker({
             aria-pressed={mesmaCor(s.valor, live)}
             disabled={disabled}
             onClick={() => commit(s.valor, true)}
-            className={`w-5 h-5 rounded-full border transition-ui disabled:opacity-40 ${
+            className={`relative w-5 h-5 pointer-coarse:size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 rounded-full border transition-ui disabled:opacity-40 ${
               mesmaCor(s.valor, live)
                 ? "ring-2 ring-acc2 border-acc2"
                 : "border-zinc-700 hover:border-zinc-500"
@@ -118,7 +118,7 @@ export function ColorPicker({
 
         <label
           title={solo ? (custom ? "Cor personalizada" : solo.titulo) : "Cor personalizada"}
-          className={`w-5 h-5 rounded-full border grid place-items-center overflow-hidden transition-ui ${
+          className={`w-5 h-5 pointer-coarse:size-9 rounded-full border grid place-items-center overflow-hidden transition-ui ${
             disabled ? "opacity-40" : "cursor-pointer"
           } ${custom ? "ring-2 ring-acc2 border-acc2" : "border-zinc-700 hover:border-zinc-500"}`}
           style={{

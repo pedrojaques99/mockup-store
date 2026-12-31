@@ -60,7 +60,7 @@ export function Select({
         className={cn(
           "group/sel flex w-full items-center gap-2 outline-none rounded-lg",
           "focus-visible:ring-1 focus-visible:ring-white/20",
-          boxed ? cn("px-2 py-1.5 text-[11px] font-medium", T.box) : "px-1 h-9 text-sm font-bold",
+          boxed ? cn("px-2 py-1.5 text-[11px] font-medium pointer-coarse:min-h-11 pointer-coarse:text-sm", T.box) : "px-1 h-9 text-sm font-bold",
           value ? T.text : T.muted,
           className,
         )}

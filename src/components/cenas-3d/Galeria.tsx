@@ -131,7 +131,7 @@ export function Galeria({ cenas: daPagina, faltam, semCatalogo }: { cenas: Cena3
       <div className="relative h-dvh bg-neutral-950 text-white" onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSobre(false); }} onDrop={(e) => { e.preventDefault(); setSobre(false); void recebe(e.dataTransfer.files[0]); }}>
         <div className="h-full overflow-y-auto">
           <header className="sticky top-0 z-10 min-h-14 border-b border-neutral-900 bg-neutral-950 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-            <Link href="/" aria-label="Voltar para a Store" className="p-2 -ml-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-ui"><ArrowLeft className="w-4 h-4" /></Link>
+            <Link href="/" aria-label="Voltar para a Store" className="p-2 -ml-2 pointer-coarse:size-11 pointer-coarse:grid pointer-coarse:place-items-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-ui"><ArrowLeft className="w-4 h-4" /></Link>
             <h1 className="text-sm font-medium shrink-0">Cenas 3D</h1>
             <div className="relative flex-1 min-w-48 max-w-md max-md:order-last max-md:basis-full max-md:max-w-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden />
@@ -193,8 +193,8 @@ function CartaoDeCena({ c, foto, vestindo, vez, p, baixa: traz, tira }: { c: Car
         {vestindo && <div className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-black/30" role="progressbar" aria-label={`Aplicando a arte em ${c.titulo}`}><div className="h-full w-2/5 bg-acc2 animate-progress-indefinite" /></div>}
         {vez === 0 && <div className="absolute inset-x-0 bottom-0 h-1 bg-black/30" role="progressbar" aria-label={`Baixando ${nome}`} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}><div className="h-full origin-left bg-acc2 transition-transform" style={{ transform: `scaleX(${p / 100})` }} /></div>}
       </div>
-      <p className={cn("mt-2 text-xs", c.pronta ? "text-neutral-200 group-hover:text-white" : "text-neutral-400")}>{c.titulo}<span className="text-neutral-500"> · {c.angulo}</span></p>
-      <p className="text-[11px] text-neutral-500">{c.areas.join(", ")}</p>
+      <p className={cn("mt-2 text-xs pointer-coarse:text-sm", c.pronta ? "text-neutral-200 group-hover:text-white" : "text-neutral-400")}>{c.titulo}<span className="text-neutral-500"> · {c.angulo}</span></p>
+      <p className="text-[11px] pointer-coarse:text-xs text-neutral-500 pointer-coarse:text-neutral-400">{c.areas.join(", ")}</p>
     </>
   );
   return (
