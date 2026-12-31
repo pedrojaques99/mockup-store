@@ -24,7 +24,7 @@ export function PainelVideo({ mov, muda, temArte, tem3d }: { mov: Movimento; mud
       {!temArte && <p className="text-[11px] pointer-coarse:text-sm text-neutral-400">Ponha a tua arte na cena para ela entrar no vídeo.</p>}
       <div><span className={ROTULO}>Câmera</span><Segmented ariaLabel="Câmera" value={mov.camera} onChange={(camera) => muda(camera === "gira" ? { camera, formato: "9:16", arte: mov.arte === "corre" ? "entra" : mov.arte } : { camera })} options={tem3d ? [{ value: "gira" as const, label: "Gira" }, ...CAMERAS] : CAMERAS} /></div>
       {temArte && <div><span className={ROTULO}>Arte</span><Segmented ariaLabel="Arte" value={mov.arte} onChange={(arte) => muda({ arte })} options={gira ? ARTES.filter((a) => a.value !== "corre") : ARTES} /></div>}
-      {gira ? <p className="text-[11px] pointer-coarse:text-sm text-neutral-400">Câmera 3D de verdade, em pé, com as cores originais da cena.</p> : <>
+      {gira ? <p className="text-[11px] pointer-coarse:text-sm text-neutral-400">Câmera 3D, em pé, com as cores originais da cena.</p> : <>
       <div><span className={ROTULO}>Formato</span><Segmented ariaLabel="Formato" value={mov.formato} onChange={(formato) => muda({ formato, lado: 0 })} options={FORMATOS.map((f) => ({ value: f, label: f }))} /></div>
       {mov.formato !== "16:9" && <Slider label="Enquadre" value={Math.round(mov.lado * 100)} min={-100} max={100} suffix="%" defaultValue={0} onChange={(v) => muda({ lado: v / 100 })} />}
       <Slider label="Duração" value={mov.segundos} min={3} max={12} suffix=" s" defaultValue={6} onChange={(segundos) => muda({ segundos })} />
