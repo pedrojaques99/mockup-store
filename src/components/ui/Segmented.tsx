@@ -9,6 +9,7 @@ export function Segmented<T extends string>({
   options,
   className,
   neutro = false,
+  ariaLabel,
 }: {
   value: T;
   onChange: (v: T) => void;
@@ -16,9 +17,13 @@ export function Segmented<T extends string>({
   className?: string;
   /** Aba de painel: o verde fica para a ação e a opção escolhida. */
   neutro?: boolean;
+  /** Nome do grupo para leitor de tela. */
+  ariaLabel?: string;
 }) {
   return (
     <div
+      role="group"
+      aria-label={ariaLabel}
       className={cn("grid gap-1", className)}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0,1fr))` }}
     >
@@ -26,6 +31,7 @@ export function Segmented<T extends string>({
         <button
           key={o.value}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
             "py-1.5 rounded-lg text-[10px] font-medium border transition-colors pointer-coarse:min-h-11 pointer-coarse:text-xs",
