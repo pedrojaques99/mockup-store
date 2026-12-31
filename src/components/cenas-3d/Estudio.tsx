@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileDown, ImagePlus, Images, Loader2, RotateCcw, RotateCw, Trash2 } from "@/components/icons";
+import { ArrowLeft, Download, FileDown, ImagePlus, Images, Loader2, Play, RotateCcw, RotateCw, Stop, Trash2, X } from "@/components/icons";
 import { ColorPicker, type ColorSwatch } from "@/components/ui/ColorPicker";
 import { IconButton } from "@/components/ui/IconButton";
 import { Segmented } from "@/components/ui/Segmented";
@@ -17,12 +17,16 @@ import { compactaCenas } from "@/lib/cenas-3d/pacote";
 import { retoma } from "@/lib/cenas-3d/guarda";
 import { compoe, enquadreInicial, lerArte, tamanhoDaArte, type Enquadre } from "@/lib/cenas-3d/enquadre";
 import { Motor } from "@/lib/cenas-3d/motor";
+import { MOVIMENTO, SAIDA, type Movimento } from "@/lib/cenas-3d/movimento";
+import { gravaMp4 } from "@/lib/cenas-3d/video";
+import { PainelVideo, Previa } from "./Video";
 import { ehArte, ehCor, type AreaArte, type Cena3D } from "@/lib/cenas-3d/tipos";
 import { useCenas3D } from "@/stores/cenas-3d";
 import { cn } from "@/lib/utils";
 
 const TITULO = "text-[11px] pointer-coarse:text-sm font-medium text-neutral-300";
-const ABAS = [{ value: "arte", label: "Arte" }, { value: "cores", label: "Cores" }, { value: "acabamento", label: "Acabamento" }] as const;
+const ABAS = [{ value: "arte", label: "Arte" }, { value: "cores", label: "Cores" }, { value: "acabamento", label: "Acabamento" }, { value: "video", label: "Vídeo" }] as const;
+const VERDE = "w-full h-10 pointer-coarse:h-12 rounded-lg bg-acc2 text-neutral-950 text-xs pointer-coarse:text-sm font-medium flex items-center justify-center gap-2 transition-ui press disabled:opacity-40";
 type Aba = (typeof ABAS)[number]["value"];
 interface Marca { id: string; name: string; colors: { hex: string; name: string }[] }
 
@@ -35,9 +39,11 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
   const [aviso, setAviso] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [sobre, setSobre] = useState<string | null>(null);
-  // No celular, um grupo de controles por vez; no computador os três ficam à vista.
+  // No celular, um grupo de controles por vez; no computador os de imagem ficam juntos e o vídeo tem a vez dele.
   const [aba, setAba] = useState<Aba>("arte");
   const [exportando, setExportando] = useState<string | null>(null);
+  const [mov, setMov] = useState<Movimento>(MOVIMENTO), [tocando, setTocando] = useState(false);
+  const gravando = useRef<AbortController | null>(null);
   const [marcas, setMarcas] = useState<Marca[]>([]);
   const { artes, cores, fiel, grao, marca, poeArte, poeCor, muda } = useCenas3D();
 
@@ -171,6 +177,19 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
       await entrega(b, `${cena.id}${alto ? "-4k" : ""}.${tipo}`);
     } catch (e) { setAviso(e instanceof Error ? e.message : String(e)); } finally { setExportando(null); }
   };
+  const filma = async () => {
+    const c = (gravando.current = new AbortController());
+    setAviso(null); setTocando(false); setExportando("Gravando 0%");
+    try {
+      // Celular fica nas camadas de 1920: as de 3840 não cabem na memória dele.
+      const alto = !!cena.alto && !matchMedia("(pointer: coarse)").matches;
+      await entrega(await gravaMp4(cena, mov, area.id, { alto, sinal: c.signal, progresso: (f) => setExportando(`Gravando ${Math.round(f * 100)}%`) }), `${cena.id}-${mov.formato.replace(":", "x")}.mp4`);
+    } catch (e) { if (!c.signal.aborted) setAviso(e instanceof Error ? e.message : String(e)); } finally { gravando.current = null; setExportando(null); }
+  };
+  useEffect(() => () => gravando.current?.abort(), []);
+  const paraPrevia = useCallback(() => { setTocando(false); if (motor.current) aplica(motor.current, true); }, []);
+  const trocaAba = (a: Aba) => { setAba(a); if (a === "video") setTocando(!exportando); else if (tocando) paraPrevia(); };
+  const noVideo = aba === "video", gravavel = exportando?.startsWith("Gravando");
   const gabarito = async (a: AreaArte) => { const t = tamanhoDaArte(a); baixa(await emBlob(compoe(a, null, null, undefined, true), "png"), `gabarito-${cena.cena}-${a.id}-${t.w}x${t.h}.png`); };
 
   const coresMarca = marcas.find((m) => m.id === marca)?.colors ?? [];
@@ -200,6 +219,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
               <div ref={palco} onPointerDown={pega} onPointerMove={leva} onPointerCancel={(e) => { solta(e); arrasto.current = null; }}
                 onPointerUp={(e) => { if (solta(e)) return; const a = arrasto.current?.id ?? ponto(e); arrasto.current = null; if (!a) return; setEscolhida(a); if (!artes[chave(a)]) arquivo.current?.click(); }}
                 className={cn("absolute inset-0 touch-none transition-opacity", pronto ? "opacity-100" : "opacity-0")} />
+              {tocando && pronto && <Previa motor={motor} mov={mov} foco={area.id} fecha={paraPrevia} />}
               {!pronto && !erro && (
                 <div className="absolute inset-x-0 bottom-0 p-3 rounded-b-lg bg-gradient-to-t from-black/70 to-transparent">
                   <div className="h-1 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Abrindo a cena" aria-valuenow={Math.round(progresso * 100)}><div className="h-full bg-acc2 transition-[width]" style={{ width: `${progresso * 100}%` }} /></div>
@@ -219,23 +239,24 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
           </main>
 
           <aside className="flex-1 lg:flex-none lg:w-[320px] min-h-0 border-t lg:border-t-0 lg:border-l border-neutral-900 flex flex-col">
-            <Segmented neutro className="lg:hidden shrink-0 px-4 pt-3" value={aba} onChange={setAba} options={[...ABAS]} />
+            <Segmented neutro className="lg:hidden shrink-0 px-4 pt-3" value={aba} onChange={trocaAba} options={[...ABAS]} />
+            <Segmented neutro className="max-lg:hidden shrink-0 px-4 pt-4" value={noVideo ? "video" : "arte"} onChange={trocaAba} options={[{ value: "arte", label: "Imagem" }, { value: "video", label: "Vídeo" }]} />
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-6">
-              <section className={cn("space-y-3", aba !== "arte" && "max-lg:hidden")}>
+              <section className={cn("space-y-3", aba !== "arte" && "max-lg:hidden", noVideo && "lg:hidden")}>
                 <h2 className={cn(TITULO, "max-lg:sr-only")}>Arte</h2>
                 {areasArte.length > 1 && <Segmented value={area.id} onChange={setEscolhida} options={areasArte.map((a) => ({ value: a.id, label: a.nome }))} />}
                 {area.some && <p className="text-[11px] text-neutral-400">Esta área não aparece neste ângulo.</p>}
                 <button type="button" onClick={() => arquivo.current?.click()} className="w-full flex items-center gap-3 rounded-lg border border-dashed border-neutral-700 hover:border-neutral-500 bg-neutral-900/40 p-3 text-left transition-ui press">
                   {atual
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={atual.arte.url} alt="" className="w-12 h-12 rounded object-contain bg-neutral-800 shrink-0" />
+                    ? atual.arte.video ? <video src={atual.arte.url} muted playsInline className="w-12 h-12 rounded object-contain bg-neutral-800 shrink-0" /> : <img src={atual.arte.url} alt="" className="w-12 h-12 rounded object-contain bg-neutral-800 shrink-0" />
                     : <span className="w-12 h-12 rounded bg-neutral-800 grid place-items-center shrink-0"><ImagePlus className="w-5 h-5 text-neutral-400" /></span>}
                   <span className="min-w-0">
                     <span className="block text-xs pointer-coarse:text-sm text-neutral-200 truncate">{atual ? atual.arte.nome : <><span className="pointer-coarse:hidden">Solte, cole ou escolha a arte</span><span className="hidden pointer-coarse:inline">Escolha a arte</span></>}</span>
                     <span className="block text-[11px] pointer-coarse:text-xs text-neutral-500 pointer-coarse:text-neutral-400">{atual ? <><span className="pointer-coarse:hidden">Arraste na cena para mover, role para ampliar</span><span className="hidden pointer-coarse:inline">Arraste para mover, abra dois dedos para ampliar</span></> : `Ideal: ${tam.w} × ${tam.h} px`}</span>
                   </span>
                 </button>
-                <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif" multiple className="sr-only" tabIndex={-1} aria-label={`Arte: ${area.nome}`} onChange={(e) => { void recebe([...(e.target.files ?? [])], area.id); e.target.value = ""; }} />
+                <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif,video/mp4,video/webm" multiple className="sr-only" tabIndex={-1} aria-label={`Arte: ${area.nome}`} onChange={(e) => { void recebe([...(e.target.files ?? [])], area.id); e.target.value = ""; }} />
                 {atual ? (
                   <div className="space-y-3">
                     <div className="flex gap-1">
@@ -253,7 +274,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                 )}
               </section>
 
-              <section className={cn("space-y-3", aba !== "cores" && "max-lg:hidden")}>
+              <section className={cn("space-y-3", aba !== "cores" && "max-lg:hidden", noVideo && "lg:hidden")}>
                 <div className="flex items-center justify-between h-5 pointer-coarse:h-8">
                   <h2 className={TITULO}>Cores da cena</h2>
                   {mexeu && <button type="button" onClick={() => areasCor.forEach((a) => poeCor(chave(a.id), null))} className="flex items-center gap-1 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-xs text-neutral-400 hover:text-white transition-ui"><RotateCcw className="w-3 h-3" />Voltar às originais</button>}
@@ -267,7 +288,7 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                 ))}
               </section>
 
-              <section className={cn("space-y-3", aba !== "acabamento" && "max-lg:hidden")}>
+              <section className={cn("space-y-3", aba !== "acabamento" && "max-lg:hidden", noVideo && "lg:hidden")}>
                 <h2 className={cn(TITULO, "max-lg:sr-only")}>Acabamento</h2>
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="cor-fiel" className="text-[11px] pointer-coarse:py-2 pointer-coarse:text-sm text-neutral-400 cursor-pointer">Cor fiel ao arquivo<span className="block pointer-coarse:text-xs text-neutral-500 pointer-coarse:text-neutral-400">Desligado: a cor muda com a luz da cena</span></label>
@@ -275,18 +296,32 @@ export function Estudio({ cena, angulos }: { cena: Cena3D; angulos: Cena3D[] }) 
                 </div>
                 <Slider label="Grão de filme" value={Math.round(grao * 100)} min={0} max={100} suffix="%" defaultValue={30} onChange={(v) => muda({ grao: v / 100 })} />
               </section>
+              {noVideo && <PainelVideo mov={mov} muda={(p) => { setMov((m) => ({ ...m, ...p })); if (!exportando) setTocando(true); }} temArte={areasArte.some((a) => !a.some && artes[chave(a.id)])} />}
               {cena.credito && <p className="text-[11px] text-neutral-500">Ao publicar, credite: {cena.credito}</p>}
             </div>
 
             <footer className="shrink-0 border-t border-neutral-900 p-4 space-y-2 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {aviso && <p role="alert" className="text-[11px] text-rose-300">{aviso}</p>}
-              <button type="button" disabled={!pronto || !!exportando} onClick={() => void exporta("png", [cena], cena.alto)} className="w-full h-10 pointer-coarse:h-12 rounded-lg bg-acc2 text-neutral-950 text-xs pointer-coarse:text-sm font-medium flex items-center justify-center gap-2 transition-ui press disabled:opacity-40">
+              {noVideo ? (
+                <>
+                  <button type="button" disabled={!pronto || !!exportando} onClick={() => void filma()} className={VERDE}>
+                    {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar MP4 ${SAIDA[mov.formato].join(" × ")}`}
+                  </button>
+                  {gravavel
+                    ? <IconButton icon={X} label="Cancelar a gravação" text="Cancelar" onClick={() => gravando.current?.abort()} className="w-full" />
+                    : <IconButton icon={tocando ? Stop : Play} label={tocando ? "Parar a prévia" : "Ver a prévia"} text={tocando ? "Parar" : "Ver de novo"} disabled={!pronto || !!exportando} onClick={() => (tocando ? paraPrevia() : setTocando(true))} className="w-full" />}
+                </>
+              ) : (
+                <>
+              <button type="button" disabled={!pronto || !!exportando} onClick={() => void exporta("png", [cena], cena.alto)} className={VERDE}>
                 {exportando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{exportando ?? `Baixar PNG ${cena.alto ? "3840 × 2160" : `${cena.w} × ${cena.h}`}`}
               </button>
               <div className="flex gap-2">
                 <IconButton icon={Download} label="Baixar JPG" text="JPG leve" disabled={!pronto || !!exportando} onClick={() => void exporta("jpg", [cena])} className="flex-1" />
                 {angulos.length > 1 && <IconButton icon={Images} label="Baixar todos os ângulos" text={`Os ${angulos.length} ângulos`} disabled={!pronto || !!exportando} onClick={() => void exporta("png", angulos)} className="flex-1" />}
               </div>
+                </>
+              )}
             </footer>
           </aside>
         </div>

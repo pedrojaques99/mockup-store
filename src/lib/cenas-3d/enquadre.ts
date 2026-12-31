@@ -1,7 +1,7 @@
 /** A arte do usuário dentro da proporção da área: cobrir, conter, mover, girar e fundo. */
 import type { AreaArte } from "./tipos";
 
-export interface Arte { arquivo: File; nome: string; img: CanvasImageSource; w: number; h: number; url: string }
+export interface Arte { arquivo: File; nome: string; img: CanvasImageSource; w: number; h: number; url: string; video?: HTMLVideoElement }
 export interface Enquadre {
   modo: "cobrir" | "conter";
   zoom: number; x: number; y: number; giro: 0 | 90 | 180 | 270;
@@ -13,11 +13,23 @@ const LADO = 3072;
 export const PAPEL = "#f4f1ea";
 
 export async function lerArte(f: File): Promise<Arte> {
+  if (f.type.startsWith("video/")) return lerVideo(f);
   const url = URL.createObjectURL(f), img = new Image();
   img.src = url;
   try { await img.decode(); } catch { URL.revokeObjectURL(url); throw new Error(`Não consegui abrir "${f.name}". Use PNG, JPG, WebP ou SVG.`); }
   // SVG sem tamanho próprio chega com 0: desenha num quadrado grande.
   return { arquivo: f, nome: f.name, img, w: img.naturalWidth || 2048, h: img.naturalHeight || 2048, url };
+}
+
+/** Vídeo como arte: tela de show, painel, celular. Toca mudo e em volta. */
+async function lerVideo(f: File): Promise<Arte> {
+  const url = URL.createObjectURL(f), v = document.createElement("video");
+  v.muted = v.loop = v.playsInline = true; v.preload = "auto";
+  try {
+    await new Promise<void>((ok, ruim) => { v.onloadeddata = () => ok(); v.onerror = () => ruim(); v.src = url; });
+    if (!v.videoWidth) throw 0;
+  } catch { URL.revokeObjectURL(url); throw new Error(`Não consegui abrir "${f.name}". Use MP4 ou WebM.`); }
+  return { arquivo: f, nome: f.name, img: v, w: v.videoWidth, h: v.videoHeight, url, video: v };
 }
 
 /** Começa cobrindo quando a proporção é parecida. Muito diferente, contém: cortar título é o erro clássico do mockup. */
